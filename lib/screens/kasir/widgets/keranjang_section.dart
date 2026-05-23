@@ -13,53 +13,71 @@ class KeranjangSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 🔴 1. Ambil skema warna dari tema aktif
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       height: 200, // Batasi tinggi keranjang agar tidak memakan seluruh layar
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        // 2. Background menyesuaikan tema (Putih / Navy Grey)
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
+        // Border tipis yang menyesuaikan warna outline tema
+        border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
       ),
       child: keranjang.isEmpty
-          ? const Center(
+          ? Center(
               child: Text(
                 "Keranjang Kosong",
-                style: TextStyle(color: Colors.white54, fontSize: 16),
+                // 3. Teks placeholder pakai warna sekunder agar tidak terlalu mencolok
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 16,
+                ),
               ),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(8.0),
               itemCount: keranjang.length,
-              separatorBuilder: (context, index) =>
-                  const Divider(color: Colors.white12),
+              separatorBuilder: (context, index) => Divider(
+                // Divider dinamis menyesuaikan tema
+                color: colorScheme.outline.withOpacity(0.2),
+              ),
               itemBuilder: (context, index) {
                 final item = keranjang[index];
                 return ListTile(
                   title: Text(
                     item['product_name'], // Nama produk ("Item Manual")
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      // 4. Teks utama dinamis (Hitam/Putih)
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   subtitle: Text(
-                    "${item['qty']} x Rp ${item['sell_price']}", // Misal: 1 x Rp 7500
-                    style: const TextStyle(color: Colors.white70),
+                    "${item['qty']} x Rp ${item['sell_price']}",
+                    style: TextStyle(
+                      // Teks sub dinamis (Abu-abu)
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         "Rp ${item['subtotal']}",
-                        style: const TextStyle(
-                          color: Colors.tealAccent,
+                        style: TextStyle(
+                          // 5. Harga total item pakai warna Teal/Turquoise dari tema
+                          color: colorScheme.primary,
                           fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline,
-                          color: Colors.redAccent,
+                          // 6. Ikon hapus otomatis menyesuaikan warna error (Merah) dari tema
+                          color: colorScheme.error,
                         ),
                         onPressed: () => onHapusItem(index), // Tombol hapus
                       ),

@@ -20,32 +20,42 @@ class CustomHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 🔴 AMBIL SKEMA WARNA DARI TEMA AKTIF
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title, // Menggunakan variabel title
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
+        // Menggunakan Expanded agar kolom teks mengalah dan tidak menghimpit tombol jika layar sempit
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  // 🔴 Ganti dari Colors.white menjadi warna onSurface dinamis
+                  color: colorScheme.onSurface,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-            Text(
-              subtitle, // Menggunakan variabel subtitle
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 14,
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  // 🔴 Ganti dari Colors.white.withOpacity menjadi warna turunan onSurfaceVariant
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 14,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        // Jika ada actionButton, tampilkan. Jika tidak, tampilkan kotak kosong.
-        actionButton ?? const SizedBox(),
-        customButton ?? const SizedBox(),
+        const SizedBox(width: 8), // Beri jarak aman antara teks dan tombol
+        // Jika ada actionButton/customButton, tampilkan.
+        if (actionButton != null) actionButton!,
+        if (customButton != null) ...[const SizedBox(width: 8), customButton!],
       ],
     );
   }

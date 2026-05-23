@@ -11,6 +11,7 @@ class DisplayNominal extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         // Gunakan warna 'surface' (putih di light, navy di dark)
