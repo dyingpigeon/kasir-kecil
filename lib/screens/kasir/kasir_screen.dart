@@ -201,7 +201,7 @@ class _KasirScreenState extends State<KasirScreen> {
                   totalBelanja: _controller.totalBelanja,
                   onBayarTap: _navigasiKePembayaran,
                   onDeleteTap: _konfirmasiHapusKeranjang,
-                  onRingkasanTap: _isModeKalkulator ? null : _bukaLaciKeranjang,
+                  onRingkasanTap: _bukaLaciKeranjang,
                 ),
               ],
             );
@@ -222,16 +222,16 @@ class _KasirScreenState extends State<KasirScreen> {
           child: DisplayNominal(nominal: _controller.nominal),
         ),
         const SizedBox(height: 12),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: KeranjangSection(
-              keranjang: _controller.keranjang,
-              onHapusItem: (index) => _controller.hapusItemKeranjang(index),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
+        // Expanded(
+        //   child: Padding(
+        //     padding: const EdgeInsets.symmetric(horizontal: 16.0),
+        //     child: KeranjangSection(
+        //       keranjang: _controller.keranjang,
+        //       onHapusItem: (index) => _controller.hapusItemKeranjang(index),
+        //     ),
+        //   ),
+        // ),
+        // const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: NumpadSection(

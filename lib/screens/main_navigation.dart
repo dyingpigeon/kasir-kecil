@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/kasir/kasir_screen.dart';
+import 'package:kasir_kecil/screens/laporan/laporan_screen.dart';
 import 'package:kasir_kecil/screens/produk/produk_list_screen.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -23,7 +24,7 @@ class _MainNavigationState extends State<MainNavigation> {
     // Pastikan tetap pakai PageStorageKey agar aman di kedua mode
     const KasirScreen(key: PageStorageKey('kasir_tab')),
     const ProdukListScreen(key: PageStorageKey('produk_tab')),
-    const Scaffold(body: Center(child: Text("Halaman Laporan"))),
+    const LaporanScreen(key : PageStorageKey('laporan_tab')),
     const Scaffold(body: Center(child: Text("Halaman Setting"))),
   ];
 

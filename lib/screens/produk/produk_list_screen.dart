@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart'; // Pastikan path ini benar
 import 'widgets/search_bar_section.dart';
-import 'widgets/produk_detail_screen.dart';
+import 'produk_detail_screen.dart';
 import 'widgets/category_tabs_section.dart';
 import 'widgets/product_card_item.dart';
 import 'package:kasir_kecil/controllers/kasir_controller.dart';
@@ -85,7 +86,12 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                     subtitle: "248 produk tersedia",
                     actionButton: IconButton(
                       onPressed: () {
-                        // Aksi tambah produk baru
+                        Navigator.push(
+                          context, // Butuh context agar Flutter tahu posisi layarnya di mana
+                          MaterialPageRoute(
+                            builder: (context) => TambahProdukScreen(),
+                          ),
+                        );
                       },
                       icon: const Icon(Icons.add),
                     ),
