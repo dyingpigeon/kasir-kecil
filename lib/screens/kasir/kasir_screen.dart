@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/widgets/header.dart';
+import 'package:kasir_kecil/widgets/custom_confirm_dialog.dart';
 import 'package:kasir_kecil/controllers/kasir_controller.dart';
 import 'package:kasir_kecil/database/database_helper.dart';
 
@@ -11,7 +12,7 @@ import 'widgets/sticky_checkout_bar.dart'; // 🔴 BARU
 import 'widgets/testing_db_panel.dart'; // 🔴 BARU
 
 // Import widget dari folder luar (Cross-Modular)
-import 'package:kasir_kecil/screens/produk/widgets/product_card_item.dart';
+import 'widgets/product_card_item.dart';
 import 'package:kasir_kecil/screens/produk/widgets/category_tabs_section.dart';
 import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart'; // 🔴 DIPAKAI DI SINI
 
@@ -49,6 +50,22 @@ class _KasirScreenState extends State<KasirScreen> {
       MaterialPageRoute(
         builder: (context) =>
             PembayaranScreen(totalTagihan: _controller.totalBelanja),
+      ),
+    );
+  }
+
+  // konfirmasi hapus keranjang
+  void _konfirmasiHapusKeranjang() {
+    showDialog(
+      context: context,
+      builder: (context) => CustomConfirmDialog(
+        title: "Hapus Semua?",
+        content: "Apakah Anda yakin ingin mengosongkan seluruh isi keranjang?",
+        confirmText: "Hapus",
+        confirmColor: Colors.redAccent, // Warna merah untuk aksi destruktif
+        onConfirm: () {
+          _controller.hapusSemuaIsiKeranjang(); // Controller yang kerja
+        },
       ),
     );
   }
@@ -148,6 +165,7 @@ class _KasirScreenState extends State<KasirScreen> {
                             color: _showTestingDB
                                 ? Colors.redAccent
                                 : colorScheme.onSurfaceVariant,
+                            size: 28,
                           ),
                           tooltip: "Test DB",
                         ),
@@ -157,7 +175,6 @@ class _KasirScreenState extends State<KasirScreen> {
                 ),
 
                 const SizedBox(height: 8),
-
                 // ==========================================
                 // ZONA SISIPAN: PANEL TESTING DB (DUMB WIDGET)
                 // ==========================================
@@ -183,6 +200,7 @@ class _KasirScreenState extends State<KasirScreen> {
                   totalItem: _controller.keranjang.length,
                   totalBelanja: _controller.totalBelanja,
                   onBayarTap: _navigasiKePembayaran,
+                  onDeleteTap: _konfirmasiHapusKeranjang,
                   onRingkasanTap: _isModeKalkulator ? null : _bukaLaciKeranjang,
                 ),
               ],

@@ -10,9 +10,9 @@ class CategoryTabsSection extends StatefulWidget {
 class _CategoryTabsSectionState extends State<CategoryTabsSection> {
   final List<String> categories = [
     "Semua",
-    "Makanan",
-    "ATK",
-    "Sembako",
+    "Stok Rendah",
+    "Jasa",
+    "Benda",
     "Kebutuhan",
   ];
   int selectedIndex = 0; // Default yang aktif adalah "Semua"

@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/widgets/header.dart'; // Pastikan path ini benar
 import 'widgets/search_bar_section.dart';
+import 'widgets/produk_detail_screen.dart';
 import 'widgets/category_tabs_section.dart';
 import 'widgets/product_card_item.dart';
+import 'package:kasir_kecil/controllers/kasir_controller.dart';
 
-class ProdukListScreen extends StatelessWidget {
+class ProdukListScreen extends StatefulWidget {
   const ProdukListScreen({super.key});
 
   @override
+  State<ProdukListScreen> createState() => _ProdukListScreen();
+}
+
+class _ProdukListScreen extends State<ProdukListScreen> {
+  final KasirController _controller = KasirController();
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Kamera state
+  bool _isKameraAktif = false;
+
+  @override
   Widget build(BuildContext context) {
+    // ColorScheme
+    final colorScheme = Theme.of(context).colorScheme;
+
     // Data Dummy untuk dicoba
     final List<Map<String, dynamic>> dummyProducts = [
       {
@@ -48,76 +68,142 @@ class ProdukListScreen extends StatelessWidget {
         "color": Colors.blueGrey,
       },
     ];
-
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Header
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
-              ),
-              child: CustomHeader(
-                title: "Produk",
-                subtitle: "248 produk tersedia",
-                actionButton: IconButton(
-                  onPressed: () {
-                    // Aksi tambah produk baru
-                  },
-                  icon: const Icon(Icons.add),
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, child) {
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: CustomHeader(
+                    title: "Produk",
+                    subtitle: "248 produk tersedia",
+                    actionButton: IconButton(
+                      onPressed: () {
+                        // Aksi tambah produk baru
+                      },
+                      icon: const Icon(Icons.add),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-
-            // 2. Search Bar
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child: SearchBarSection(),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 3. Category Tabs
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child: CategoryTabsSection(),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 4. Product List
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 8.0,
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: "Cari nama atau barcode...",
+                            filled: true,
+                            fillColor: colorScheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: colorScheme.outline.withOpacity(0.3),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: _isKameraAktif
+                              ? colorScheme.primary
+                              : colorScheme.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: colorScheme.outline.withOpacity(0.3),
+                          ),
+                        ),
+                        child: IconButton(
+                          onPressed: () =>
+                              setState(() => _isKameraAktif = !_isKameraAktif),
+                          icon: Icon(
+                            Icons.photo_camera,
+                            color: _isKameraAktif
+                                ? colorScheme.onPrimary
+                                : colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                itemCount: dummyProducts.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final item = dummyProducts[index];
-                  return ProductCardItem(
-                    name: item['name'],
-                    barcode: item['barcode'],
-                    unit: item['unit'],
-                    stock: item['stock'],
-                    price: item['price'],
-                    iconData: item['icon'],
-                    iconColor: item['color'],
-                    onAddTap: () {
-                      // Nanti ini dihubungkan ke KasirController untuk masuk keranjang
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("${item['name']} diklik!")),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  height: _isKameraAktif ? 180 : 0,
+                  margin: EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: _isKameraAktif ? 12.0 : 0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: _isKameraAktif
+                      ? const Center(
+                          child: Text(
+                            "Memuat Kamera Scanner...",
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.only(left: 16.0, bottom: 12.0),
+                  child: CategoryTabsSection(),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    itemCount: 10,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      return ProductCardItem(
+                        name: "Produk Katalog #${index + 1}",
+                        barcode: "899000000$index",
+                        unit: "pcs",
+                        stock: index == 2 ? 0 : 10,
+                        price: "Rp 5.000",
+                        iconData: Icons.inventory_2_outlined,
+                        iconColor: colorScheme.primary,
+                        activeBatches: 2,
+                        onCardTap: () {
+                          // 🔴 INI CARA MANGGILNYA
+                          Navigator.push(
+                            context, // Butuh context agar Flutter tahu posisi layarnya di mana
+                            MaterialPageRoute(
+                              builder: (context) => ProdukDetailScreen(
+                                // Kirim data spesifik dari item yang sedang diklik ke halaman detail
+                                productName: "Produk Katalog #${index + 1}",
+                                productBarcode: "899000000$index",
+                                totalStock: index == 2 ? 0 : 10,
+                                activeBatches: 2,
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
-            ),
-          ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

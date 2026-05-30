@@ -107,6 +107,12 @@ class KasirController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void hapusSemuaIsiKeranjang() {
+    _keranjang.clear();
+    _nominal = "0";
+    notifyListeners();
+  }
+
   // =======================================================================
   // 3. LOGIKA FINANCIAL LAYAR PEMBAYARAN FINAL
   // =======================================================================

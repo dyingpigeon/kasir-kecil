@@ -4,6 +4,7 @@ class StickyCheckoutBar extends StatelessWidget {
   final int totalItem;
   final double totalBelanja;
   final VoidCallback onBayarTap;
+  final VoidCallback onDeleteTap;
   final VoidCallback?
   onRingkasanTap; // nullable karena di mode kalkulator tidak butuh
 
@@ -12,6 +13,7 @@ class StickyCheckoutBar extends StatelessWidget {
     required this.totalItem,
     required this.totalBelanja,
     required this.onBayarTap,
+    required this.onDeleteTap,
     this.onRingkasanTap,
   });
 
@@ -69,6 +71,8 @@ class StickyCheckoutBar extends StatelessWidget {
               ],
             ),
           ),
+          SizedBox(width: 20),
+          IconButton(onPressed: onDeleteTap, icon: Icon(Icons.delete)),
           ElevatedButton(
             onPressed: onBayarTap,
             style: ElevatedButton.styleFrom(
