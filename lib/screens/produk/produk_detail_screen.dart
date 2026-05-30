@@ -392,8 +392,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                       ),
                       decoration: BoxDecoration(
                         color: isFifo
-                            ? Colors.blue.withOpacity(0.15)
-                            : Colors.green.withOpacity(0.15),
+                            ? Colors.blue.withValues(alpha: 0.15)
+                            : Colors.green.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(

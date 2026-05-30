@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart'; // Pastikan path ini benar
-import 'widgets/search_bar_section.dart';
+// import 'widgets/search_bar_section.dart';
 import 'produk_detail_screen.dart';
 import 'widgets/category_tabs_section.dart';
 import 'widgets/product_card_item.dart';
@@ -31,44 +31,44 @@ class _ProdukListScreen extends State<ProdukListScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     // Data Dummy untuk dicoba
-    final List<Map<String, dynamic>> dummyProducts = [
-      {
-        "name": "Indomie Goreng",
-        "barcode": "8999999045055",
-        "unit": "pcs",
-        "stock": 48,
-        "price": "Rp 3.500",
-        "icon": Icons.ramen_dining,
-        "color": Colors.redAccent,
-      },
-      {
-        "name": "Aqua 600ml",
-        "barcode": "8993560151074",
-        "unit": "pcs",
-        "stock": 4,
-        "price": "Rp 4.000",
-        "icon": Icons.water_drop,
-        "color": Colors.blueAccent,
-      },
-      {
-        "name": "Beras 1kg",
-        "barcode": "8999999112233",
-        "unit": "kg",
-        "stock": 0,
-        "price": "Rp 15.000",
-        "icon": Icons.rice_bowl,
-        "color": Colors.pinkAccent,
-      },
-      {
-        "name": "Pulpen Pilot G-1",
-        "barcode": "8997123456789",
-        "unit": "pcs",
-        "stock": 30,
-        "price": "Rp 7.000",
-        "icon": Icons.edit,
-        "color": Colors.blueGrey,
-      },
-    ];
+    // final List<Map<String, dynamic>> dummyProducts = [
+    //   {
+    //     "name": "Indomie Goreng",
+    //     "barcode": "8999999045055",
+    //     "unit": "pcs",
+    //     "stock": 48,
+    //     "price": "Rp 3.500",
+    //     "icon": Icons.ramen_dining,
+    //     "color": Colors.redAccent,
+    //   },
+    //   {
+    //     "name": "Aqua 600ml",
+    //     "barcode": "8993560151074",
+    //     "unit": "pcs",
+    //     "stock": 4,
+    //     "price": "Rp 4.000",
+    //     "icon": Icons.water_drop,
+    //     "color": Colors.blueAccent,
+    //   },
+    //   {
+    //     "name": "Beras 1kg",
+    //     "barcode": "8999999112233",
+    //     "unit": "kg",
+    //     "stock": 0,
+    //     "price": "Rp 15.000",
+    //     "icon": Icons.rice_bowl,
+    //     "color": Colors.pinkAccent,
+    //   },
+    //   {
+    //     "name": "Pulpen Pilot G-1",
+    //     "barcode": "8997123456789",
+    //     "unit": "pcs",
+    //     "stock": 30,
+    //     "price": "Rp 7.000",
+    //     "icon": Icons.edit,
+    //     "color": Colors.blueGrey,
+    //   },
+    // ];
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
@@ -115,7 +115,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide(
-                                color: colorScheme.outline.withOpacity(0.3),
+                                color: colorScheme.outline.withValues(alpha:0.3),
                               ),
                             ),
                           ),
@@ -129,7 +129,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                               : colorScheme.surface,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: colorScheme.outline.withOpacity(0.3),
+                            color: colorScheme.outline.withValues(alpha:0.3),
                           ),
                         ),
                         child: IconButton(
