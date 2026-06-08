@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
 import 'dart:math' as math;
 
-import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 
 class ProdukDetailScreen extends StatefulWidget {
   final String productName;

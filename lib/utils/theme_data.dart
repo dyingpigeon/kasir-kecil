@@ -1,50 +1,50 @@
 import 'package:flutter/material.dart';
 
 class MyTheme {
+  // 1. LIGHT THEME
   static ThemeData LightTheme = ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: const Color(0xFFF8FAFC), // Background Soft Slate
+    scaffoldBackgroundColor: const Color(0xFFF8FAFC),
     colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF0F766E), // Deep Teal
+      seedColor: const Color(0xFF0F766E),
       brightness: Brightness.light,
-      background: const Color(0xFFF8FAFC),
-      surface: const Color(0xFFFFFFFF), // Kartu Putih
+      surface: const Color(0xFFFFFFFF),
       primary: const Color(0xFF0F766E),
       secondary: const Color(0xFFE2E8F0),
-      onSurface: const Color(0xFF334155), // Teks Dark Slate
+      onSurface: const Color(0xFF334155),
       error: const Color(0xFFDC2626),
+
+      // 🔴 Slot warna kuning untuk mode terang
+      tertiary: const Color(0xFFF59E0B),
+      onTertiary: Colors.white,
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF0F766E), // Header warna Teal
-      foregroundColor: Colors.white, // Teks header putih
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: Color(0xFF0F766E),
       foregroundColor: Colors.white,
     ),
   );
 
+  // 2. DARK THEME
   static ThemeData DarkTheme = ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: const Color(0xFF1E293B), // Background Navy Grey
+    scaffoldBackgroundColor: const Color(0xFF121216),
     colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF2DD4BF), // Soft Turquoise
+      // Seed color menentukan harmoni warna turunan lainnya
+      seedColor: const Color(0xFF38B2AC),
       brightness: Brightness.dark,
-      background: const Color(0xFF1E293B),
-      surface: const Color(0xFF334155), // Kartu lebih terang sedikit
-      primary: const Color(0xFF2DD4BF),
-      secondary: const Color(0xFF475569),
-      onSurface: const Color(0xFFF1F5F9), // Teks Off-White
+      surface: const Color(0xFF1E1E24),
+      primary: const Color(0xFF38B2AC),
+
+      secondary: const Color(0xFF2A2A32),
+      onSurface: const Color(0xFFE2E8F0),
       error: const Color(0xFFEF4444),
+
+      tertiary: const Color(0xFFFBBF24),
+      onTertiary: Colors.black,
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1E293B),
-      foregroundColor: Color(0xFF2DD4BF), // Teks header Teal terang
-      elevation: 0,
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Color(0xFF2DD4BF),
-      foregroundColor: Color(0xFF1E293B),
+      backgroundColor: Color(0xFF1E2036),
+      foregroundColor: Colors.white,
     ),
   );
 }

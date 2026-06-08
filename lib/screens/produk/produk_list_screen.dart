@@ -115,7 +115,9 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide(
-                                color: colorScheme.outline.withValues(alpha:0.3),
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
+                                ),
                               ),
                             ),
                           ),
@@ -129,7 +131,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                               : colorScheme.surface,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: colorScheme.outline.withValues(alpha:0.3),
+                            color: colorScheme.outline.withValues(alpha: 0.3),
                           ),
                         ),
                         child: IconButton(
