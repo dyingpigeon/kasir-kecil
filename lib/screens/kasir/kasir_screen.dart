@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
+
+// Import Controller
+import 'package:kasir_kecil/controllers/kasir_controller.dart';
+import 'package:kasir_kecil/controllers/produk_controller.dart'; // 🔴 Tambahkan ini
+
+// Import Widget & Database
+import 'package:kasir_kecil/database/database_helper_new.dart';
 import 'package:kasir_kecil/widgets/header.dart';
 import 'package:kasir_kecil/widgets/custom_confirm_dialog.dart';
-import 'package:kasir_kecil/controllers/kasir_controller.dart';
-import 'package:kasir_kecil/database/database_helper.dart';
-
-// Import widget lokal area Kasir (Dumb UI Components)
-import 'widgets/display_nominal.dart';
-import 'widgets/numpad_section.dart';
 import 'widgets/keranjang_section.dart';
-import 'widgets/sticky_checkout_bar.dart'; // 🔴 BARU
-import 'widgets/testing_db_panel.dart'; // 🔴 BARU
-
-// Import widget dari folder luar (Cross-Modular)
+import 'widgets/sticky_checkout_bar.dart';
+import 'widgets/testing_db_panel.dart';
 import 'widgets/product_card_item.dart';
 import 'package:kasir_kecil/screens/produk/widgets/category_tabs_section.dart';
-import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart'; // 🔴 DIPAKAI DI SINI
+import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart';
 
 class KasirScreen extends StatefulWidget {
   const KasirScreen({super.key});
@@ -24,32 +23,42 @@ class KasirScreen extends StatefulWidget {
 }
 
 class _KasirScreenState extends State<KasirScreen> {
-  final KasirController _controller = KasirController();
+  // 1. Inisialisasi 2 Controller (Kasir & Produk)
+  final KasirController _kasirController = KasirController();
+  final ProdukController _produkController = ProdukController();
 
-  // STATE MANAGEMENT TAMPILAN (Hanya menyimpan status visual)
-  bool _isModeKalkulator = true;
+  // 2. STATE MANAGEMENT TAMPILAN
   bool _showTestingDB = false;
   bool _isKameraAktif = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Load data produk dari database saat layar kasir dibuka
+    _produkController.loadDataInit();
+  }
+
+  @override
   void dispose() {
-    _controller.dispose();
+    _kasirController.dispose();
+    _produkController.dispose();
     super.dispose();
   }
 
   // ALUR KELUAR: Melompat ke Layar Pembayaran terpisah
   void _navigasiKePembayaran() {
-    if (_controller.keranjang.isEmpty) {
+    if (_kasirController.keranjang.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Keranjang masih kosong!")));
       return;
     }
+    _kasirController.initLayarPembayaran();
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            PembayaranScreen(totalTagihan: _controller.totalBelanja),
+        // 🔴 PERBAIKAN: Gunakan _kasirController, hapus tanda kurung ()
+        builder: (context) => PembayaranScreen(controller: _kasirController),
       ),
     );
   }
@@ -62,15 +71,15 @@ class _KasirScreenState extends State<KasirScreen> {
         title: "Hapus Semua?",
         content: "Apakah Anda yakin ingin mengosongkan seluruh isi keranjang?",
         confirmText: "Hapus",
-        confirmColor: Colors.redAccent, // Warna merah untuk aksi destruktif
+        confirmColor: Colors.redAccent,
         onConfirm: () {
-          _controller.hapusSemuaIsiKeranjang(); // Controller yang kerja
+          _kasirController.resetKeranjang(); // Hapus semua isi keranjang
         },
       ),
     );
   }
 
-  // LACI BAWAH: Detail isi keranjang khusus Varian B
+  // LACI BAWAH: Detail isi keranjang
   void _bukaLaciKeranjang() {
     showModalBottomSheet(
       context: context,
@@ -105,9 +114,22 @@ class _KasirScreenState extends State<KasirScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: KeranjangSection(
-                  keranjang: _controller.keranjang,
-                  onHapusItem: (index) => _controller.hapusItemKeranjang(index),
+                // 🔴 BUNGKUS DENGAN ListenableBuilder DI SINI
+                child: ListenableBuilder(
+                  listenable: _kasirController, // Dengarkan perubahan keranjang
+                  builder: (context, child) {
+                    return KeranjangSection(
+                      keranjang: _kasirController.keranjang,
+                      onHapusItem: (index) {
+                        _kasirController.hapusItemDariKeranjang(index);
+
+                        // Opsional: Tutup laci otomatis jika keranjang jadi kosong
+                        if (_kasirController.keranjang.isEmpty) {
+                          Navigator.pop(context);
+                        }
+                      },
+                    );
+                  },
                 ),
               ),
             ),
@@ -123,13 +145,14 @@ class _KasirScreenState extends State<KasirScreen> {
 
     return Scaffold(
       body: SafeArea(
+        // 🔴 Menggabungkan 2 Controller agar UI bereaksi jika ada perubahan di salah satunya
         child: ListenableBuilder(
-          listenable: _controller,
+          listenable: Listenable.merge([_kasirController, _produkController]),
           builder: (context, child) {
             return Column(
               children: [
                 // ==========================================
-                // ZONA 1: HEADER & SWITCHER
+                // ZONA 1: HEADER
                 // ==========================================
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -142,21 +165,7 @@ class _KasirScreenState extends State<KasirScreen> {
                     actionButton: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _isModeKalkulator = !_isModeKalkulator;
-                              _isKameraAktif = false;
-                            });
-                          },
-                          icon: Icon(
-                            Icons.swap_horiz,
-                            color: colorScheme.primary,
-                            size: 28,
-                          ),
-                          tooltip: "Switch Mode",
-                        ),
-                        const SizedBox(width: 4),
+                        // Tombol Switcher Kalkulator sudah dihapus
                         IconButton(
                           onPressed: () =>
                               setState(() => _showTestingDB = !_showTestingDB),
@@ -175,30 +184,27 @@ class _KasirScreenState extends State<KasirScreen> {
                 ),
 
                 const SizedBox(height: 8),
+
                 // ==========================================
-                // ZONA SISIPAN: PANEL TESTING DB (DUMB WIDGET)
+                // ZONA SISIPAN: PANEL TESTING DB
                 // ==========================================
                 if (_showTestingDB)
                   TestingDbPanel(
                     onTestTap: () =>
-                        DatabaseHelper.instance.cekIsiTabelTransaksi(),
+                        DatabaseHelperNew.instance.cekIsiTabelTransaksi(),
                   ),
 
                 // ==========================================
-                // ZONA UTAMA DINAMIS: KALKULATOR vs KATALOG
+                // ZONA UTAMA: KATALOG PRODUK
                 // ==========================================
-                Expanded(
-                  child: _isModeKalkulator
-                      ? _buildVarianAKalkulator(colorScheme)
-                      : _buildVarianBKatalog(colorScheme),
-                ),
+                Expanded(child: _buildKatalogProduk(colorScheme)),
 
                 // ==========================================
-                // ZONA BAWAH: STICKY CHECKOUT BAR (DUMB WIDGET)
+                // ZONA BAWAH: STICKY CHECKOUT BAR
                 // ==========================================
                 StickyCheckoutBar(
-                  totalItem: _controller.keranjang.length,
-                  totalBelanja: _controller.totalBelanja,
+                  totalItem: _kasirController.keranjang.length,
+                  totalBelanja: _kasirController.totalBelanja,
                   onBayarTap: _navigasiKePembayaran,
                   onDeleteTap: _konfirmasiHapusKeranjang,
                   onRingkasanTap: _bukaLaciKeranjang,
@@ -212,41 +218,12 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   // =======================================================================
-  // VARIAN A: MODE KALKULATOR (SNAPSHOT MODE)
+  // ZONA KATALOG & SCAN (PRODUCT MODE)
   // =======================================================================
-  Widget _buildVarianAKalkulator(ColorScheme colorScheme) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: DisplayNominal(nominal: _controller.nominal),
-        ),
-        const SizedBox(height: 12),
-        // Expanded(
-        //   child: Padding(
-        //     padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        //     child: KeranjangSection(
-        //       keranjang: _controller.keranjang,
-        //       onHapusItem: (index) => _controller.hapusItemKeranjang(index),
-        //     ),
-        //   ),
-        // ),
-        // const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: NumpadSection(
-            onKeyTap: (key) => _controller.updateNominal(key),
-          ),
-        ),
-        const SizedBox(height: 16),
-      ],
-    );
-  }
+  Widget _buildKatalogProduk(ColorScheme colorScheme) {
+    // Ambil list produk asli dari Controller
+    final listProduk = _produkController.filteredKatalog;
 
-  // =======================================================================
-  // VARIAN B: MODE KATALOG & SCAN (PRODUCT MODE)
-  // =======================================================================
-  Widget _buildVarianBKatalog(ColorScheme colorScheme) {
     return Column(
       children: [
         Padding(
@@ -255,6 +232,9 @@ class _KasirScreenState extends State<KasirScreen> {
             children: [
               Expanded(
                 child: TextField(
+                  // 🔴 Trigger fungsi search di ProdukController
+                  onChanged: (value) =>
+                      _produkController.updateSearchKeyword(value),
                   decoration: InputDecoration(
                     hintText: "Cari nama atau barcode...",
                     filled: true,
@@ -297,6 +277,7 @@ class _KasirScreenState extends State<KasirScreen> {
             ],
           ),
         ),
+
         AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
@@ -318,35 +299,58 @@ class _KasirScreenState extends State<KasirScreen> {
                 )
               : const SizedBox.shrink(),
         ),
+
         const SizedBox(height: 12),
+
+        // Asumsi CategoryTabsSection bisa menerima callback atau memanggil _produkController di dalamnya
         const Padding(
           padding: EdgeInsets.only(left: 16.0, bottom: 12.0),
           child: CategoryTabsSection(),
         ),
+
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            itemCount: 10,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              return ProductCardItem(
-                name: "Produk Katalog #${index + 1}",
-                barcode: "899000000$index",
-                unit: "pcs",
-                stock: index == 2 ? 0 : 10,
-                price: "Rp 5.000",
-                iconData: Icons.inventory_2_outlined,
-                iconColor: colorScheme.primary,
-                onAddTap: () {
-                  // Memicu penambahan produk tiruan lewat nama & harga ke controller
-                  _controller.sampleAddQtyKatalog(
-                    "Produk Katalog #${index + 1}",
-                    5000,
-                  );
-                },
-              );
-            },
-          ),
+          child: _produkController.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : listProduk.isEmpty
+              ? const Center(child: Text("Produk tidak ditemukan."))
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  itemCount: listProduk.length, // 🔴 Sesuai jumlah data DB
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 4),
+                  itemBuilder: (context, index) {
+                    // 🔴 Ekstrak item dari database
+                    final item = listProduk[index];
+                    final isJasa = item['type'] == 'service';
+
+                    return ProductCardItem(
+                      name: item['name'] ?? "Unknown",
+                      barcode: item['barcode'] ?? "-",
+                      unit: item['unit'] ?? "",
+                      stock: isJasa
+                          ? 999
+                          : (item['stock_qty'] ?? 0)
+                                .toInt(), // Jasa tidak pakai stok visual
+                      // activeBatches: isJasa ? 0 : (item['active_batch_count'] ?? 0).toInt(),
+                      price:
+                          "Rp ${item['sell_price']}", // Format harga sederhana
+                      iconData: isJasa
+                          ? Icons.design_services
+                          : Icons.inventory_2_outlined,
+                      iconColor: colorScheme.primary,
+                      // onaTap: () {}, // Kosongkan atau navigasi ke detail jika perlu
+                      onAddTap: () {
+                        // 🔴 Menambahkan ke keranjang menggunakan fungsi KasirController yang benar
+                        _kasirController.tambahProdukKeKeranjang(
+                          productId: item['id'],
+                          productName: item['name'],
+                          productType: item['type'],
+                          sellPrice: (item['sell_price'] as num).toDouble(),
+                        );
+                      },
+                    );
+                  },
+                ),
         ),
       ],
     );

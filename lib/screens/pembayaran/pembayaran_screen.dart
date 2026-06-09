@@ -2,97 +2,61 @@ import 'package:flutter/material.dart';
 import 'package:kasir_kecil/controllers/kasir_controller.dart';
 
 class PembayaranScreen extends StatefulWidget {
-  final double totalTagihan;
+  final KasirController controller;
 
-  const PembayaranScreen({super.key, required this.totalTagihan});
+  const PembayaranScreen({super.key, required this.controller});
 
   @override
   State<PembayaranScreen> createState() => _PembayaranScreenState();
 }
 
 class _PembayaranScreenState extends State<PembayaranScreen> {
-  // Hubungkan dengan KasirController
-  final KasirController _pembayaranController = KasirController();
-
-  @override
-  void initState() {
-    super.initState();
-    // Beritahu controller berapa total yang harus dibayar di layar ini
-    _pembayaranController.setTotalTagihan(widget.totalTagihan);
-  }
-
-  @override
-  void dispose() {
-    _pembayaranController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Finalisasi Pembayaran"),
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text("Finalisasi Pembayaran")),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: _pembayaranController,
+          listenable: widget.controller,
           builder: (context, child) {
+            // Simpan ke variabel lokal agar mudah dipakai di UI
+            final bool isCukup = widget.controller.isUangCukup;
+            final String formatKembalian = widget.controller.kembalian
+                .toStringAsFixed(0);
+
             return Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ==========================================
-                  // INFORMASI TOTAL TAGIHAN
-                  // ==========================================
+                  // TOTAL TAGIHAN
                   Center(
-                    child: Column(
-                      children: [
-                        Text(
-                          "TOTAL TAGIHAN",
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "Rp ${widget.totalTagihan}",
-                          style: TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      "Rp ${widget.controller.totalBelanja.toStringAsFixed(0)}",
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.primary,
+                      ),
                     ),
                   ),
                   const Divider(height: 40),
 
-                  // ==========================================
-                  // MONITOR INPUT UANG & KEMBALIAN
-                  // ==========================================
+                  // UANG DITERIMA & KEMBALIAN
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
+                      const Text(
                         "Uang Diterima:",
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 16,
-                        ),
+                        style: TextStyle(fontSize: 16),
                       ),
                       Text(
-                        "Rp ${_pembayaranController.uangDiterimaStr}",
-                        style: TextStyle(
+                        "Rp ${widget.controller.uangDiterimaStr}",
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -101,61 +65,73 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      const Text("Kembalian:", style: TextStyle(fontSize: 16)),
                       Text(
-                        "Kembalian:",
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Text(
-                        "Rp ${_pembayaranController.kembalian}",
+                        "Rp $formatKembalian",
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: _pembayaranController.isUangCukup
-                              ? Colors.green
-                              : colorScheme.error,
+                          // Merah jika belum cukup, Hijau jika sudah pas/lebih
+                          color: isCukup ? Colors.green : colorScheme.error,
                         ),
                       ),
                     ],
                   ),
+
                   const Spacer(),
 
-                  // ==========================================
-                  // NUMPAD KHUSUS INPUT UANG TUNAI (DUMB UI)
-                  // ==========================================
-                  // Memanfaatkan fungsi input dari controller
-                  _buildNumpadPembayaran(_pembayaranController, colorScheme),
+                  // TOMBOL QUICK FILL (Uang Pas)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        widget.controller.quickFillUangPas();
+                        // Cheat: Isi otomatis uang diterima sama dengan total belanja
+                        // (Kamu perlu menambahkan fungsi quickFillUangPas() di KasirController)
+                        // Untuk sekarang kita akali dengan input satu per satu (Hanya contoh, lebih baik buat fungsinya)
+                      },
+                      icon: const Icon(Icons.bolt),
+                      label: const Text("Uang Pas"),
+                    ),
+                  ),
+
+                  // NUMPAD
+                  _buildNumpadPembayaran(widget.controller, colorScheme),
+
                   const SizedBox(height: 24),
 
-                  // ==========================================
-                  // TOMBOL EKSEKUSI FINAL
-                  // ==========================================
+                  // TOMBOL PROSES (Otomatis Aktif/Mati)
                   ElevatedButton(
-                    onPressed: _pembayaranController.isUangCukup
-                        ? () {
-                            // Jalankan fungsi simpan/cetak di controller
-                            _pembayaranController.simpanDanCetakTransaksi(
-                              context,
-                            );
+                    // 🔴 Tombol hanya bisa ditekan jika isCukup == true
+                    onPressed: isCukup
+                        ? () async {
+                            String? invoice = await widget.controller
+                                .simpanTransaksi();
+                            if (invoice != null && context.mounted) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text("Transaksi $invoice Berhasil!"),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            } else if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    "Gagal memproses transaksi. Periksa kembali keranjang.",
+                                  ),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
-                        : null, // Tombol mati jika uang belum cukup
+                        : null, // Jika isCukup false, tombol akan abu-abu (disabled)
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.primary,
-                      foregroundColor: colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                      // ... style lainnya
                     ),
-                    child: const Text(
-                      "PROSES BAYAR & CETAK STRUK",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: Text(isCukup ? "PROSES BAYAR" : "UANG BELUM CUKUP"),
                   ),
                 ],
               ),
@@ -166,11 +142,11 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     );
   }
 
-  // Widget pembantu Numpad internal (Bisa dipisah ke file sendiri nanti jika kepanjangan)
   Widget _buildNumpadPembayaran(
     KasirController controller,
     ColorScheme colorScheme,
   ) {
+    // ... (Kode Numpad tetap sama seperti sebelumnya) ...
     final List<String> tombols = [
       "1",
       "2",
@@ -199,7 +175,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
         final label = tombols[index];
         final isDelete = label == "⌫";
         return ElevatedButton(
-          onPressed: () => controller.updateUangDiterima(label),
+          onPressed: () => controller.updateUangDiterima(
+            label,
+          ), // 🔴 Pastikan ini memicu notifyListeners() di controller
           style: ElevatedButton.styleFrom(
             backgroundColor: isDelete
                 ? colorScheme.errorContainer

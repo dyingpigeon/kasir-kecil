@@ -22,81 +22,103 @@ class DatabaseHelper {
     return await openDatabase(
       path,
       version: 1,
-      onCreate: _createDB,
+      // onCreate: _createDB,
       // Penting: Aktifkan Foreign Key support di SQLite
       onConfigure: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
     );
   }
 
-  Future _createDB(Database db, int version) async {
-    // ==========================================
-    // 1. TIER INDEPENDEN (Tidak punya Foreign Key)
-    // ==========================================
-    await db.execute(SystemTables.createAppConfig);
-    await db.execute(SystemTables.createBackupLogs);
-    await db.execute(SystemTables.createSyncLogs);
-    await db.execute(InventoryTables.createCategories);
-    await db.execute(SalesTables.createDailyClosings);
+  // Future _createDB(Database db, int version) async {
+  //   // ==========================================
+  //   // 1. TIER INDEPENDEN (Tidak punya Foreign Key)
+  //   // ==========================================
+  //   await db.execute(SystemTables.createAppConfig);
+  //   await db.execute(SystemTables.createBackupLogs);
+  //   await db.execute(SystemTables.createSyncLogs);
+  //   await db.execute(InventoryTables.createCategories);
+  //   await db.execute(SalesTables.createDailyClosings);
 
-    // ==========================================
-    // 2. TIER LEVEL 1 (Bergantung pada tabel independen)
-    // ==========================================
-    // Bergantung pada 'categories'
-    await db.execute(InventoryTables.createProducts);
+  //   // ==========================================
+  //   // 2. TIER LEVEL 1 (Bergantung pada tabel independen)
+  //   // ==========================================
+  //   // Bergantung pada 'categories'
+  //   await db.execute(InventoryTables.createProducts);
 
-    // Bergantung pada diri sendiri (Tidak ada FK, tapi secara logika ditaruh di sini)
-    await db.execute(SalesTables.createTransactions);
+  //   // Bergantung pada diri sendiri (Tidak ada FK, tapi secara logika ditaruh di sini)
+  //   await db.execute(SalesTables.createTransactions);
 
-    // ==========================================
-    // 3. TIER LEVEL 2 (Bergantung pada Level 1)
-    // ==========================================
-    // Bergantung pada 'products'
-    await db.execute(InventoryTables.createProductNotes);
-    await db.execute(InventoryTables.createStockBatches);
-    await db.execute(InventoryTables.createNotificationLogs);
+  //   // ==========================================
+  //   // 3. TIER LEVEL 2 (Bergantung pada Level 1)
+  //   // ==========================================
+  //   // Bergantung pada 'products'
+  //   await db.execute(InventoryTables.createProductNotes);
+  //   await db.execute(InventoryTables.createStockBatches);
+  //   await db.execute(InventoryTables.createNotificationLogs);
 
-    // Bergantung pada 'transactions' & 'products'
-    await db.execute(SalesTables.createTransactionItems);
+  //   // Bergantung pada 'transactions' & 'products'
+  //   await db.execute(SalesTables.createTransactionItems);
 
-    // ==========================================
-    // 4. TIER LEVEL 3 (Bergantung pada Level 2)
-    // ==========================================
-    // Bergantung pada 'transaction_items' & 'stock_batches'
-    await db.execute(SalesTables.createStockDeductions);
-  }
+  //   // ==========================================
+  //   // 4. TIER LEVEL 3 (Bergantung pada Level 2)
+  //   // ==========================================
+  //   // Bergantung pada 'transaction_items' & 'stock_batches'
+  //   await db.execute(SalesTables.createStockDeductions);
+  // }
 
   // ====================================================
   // AREA FUNGSI TRANSAKSI
   // ====================================================
 
+  // MASUKKAN KODE INI KE DALAM FILE database_helper_new.dart 
+// (taruh di bagian bawah, setelah fungsi getDailyTransactions dll)
+
+  // ====================================================
+  // AREA FUNGSI TRANSAKSI (MIGRASI DARI KODE LAMA)
+  // ====================================================
+
+  /// PENTING: Di DBML V2, mode kalkulator murni sudah dihapus.
+  /// Namun jika kamu butuh "Transaksi Cepat", kita simulasikan sebagai 
+  /// produk jasa bernama "Transaksi Cepat" (tanpa HPP).
   Future<void> simpanTransaksiCepat(double totalNominal) async {
     final db = await instance.database;
 
-    // 1. Buat Nomor Invoice Otomatis (Format: TRX-TahunBulanTanggal-JamMenitDetik)
-    final now = DateTime.now();
-    // Contoh hasil: TRX-20260515-131044
-    final invoiceNumber =
-        "TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}";
+    await db.transaction((txn) async {
+      final now = DateTime.now();
+      final invoiceNumber =
+          "TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}";
 
-    // 2. Masukkan ke tabel transactions
-    await db.insert('transactions', {
-      'invoice_number': invoiceNumber,
-      'total_amount': totalNominal,
-      'amount_paid':
-          totalNominal, // Asumsi uang pas untuk skenario numpad cepat
-      'change_amount': 0.0,
-      'status': 'completed',
-      'cashier_device':
-          'HP Kasir Utama', // Bisa disesuaikan nanti dengan device name
+      // 1. Insert Header Transaksi
+      // Karena ini transaksi cepat (kalkulator), HPP = 0, Gross Profit = Full Nominal
+      int transactionId = await txn.insert('transactions', {
+        'invoice_number': invoiceNumber,
+        'total_amount': totalNominal,
+        'amount_paid': totalNominal,
+        'change_amount': 0.0,
+        'total_hpp': 0.0, // Wajib di V2
+        'gross_profit': totalNominal, // Wajib di V2
+        'status': 'completed',
+        // 'cashier_device': 'HP Kasir Utama', // Hapus ini, tidak ada di DBML V2
+      });
+
+      // 2. Insert Item Bayangan (Karena di V2 tidak boleh ada trx tanpa item)
+      await txn.insert('transaction_items', {
+        'transaction_id': transactionId,
+        'product_id': null, // Boleh null untuk item custom/cepat
+        'product_name': 'Manual / Transaksi Cepat',
+        'product_type': 'service', // Dianggap jasa agar tidak motong stok
+        'sell_price': totalNominal,
+        'hpp_per_unit': 0.0,
+        'qty': 1.0,
+        'subtotal': totalNominal,
+        'total_hpp': 0.0,
+      });
+
+      print("✅ Transaksi Cepat $invoiceNumber berhasil disimpan");
     });
-
-    print(
-      "✅ Transaksi $invoiceNumber berhasil disimpan dengan nominal Rp $totalNominal",
-    );
   }
 
   // ====================================================
-  // AREA FUNGSI TRANSAKSI LENGKAP
+  // AREA FUNGSI TRANSAKSI LENGKAP (DISESUAIKAN V2)
   // ====================================================
 
   Future<void> simpanTransaksiLengkap(
@@ -105,41 +127,55 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
 
-    // Menggunakan db.transaction agar penyimpanan ke 2 tabel aman
     await db.transaction((txn) async {
       final now = DateTime.now();
       final invoiceNumber =
           "TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}";
 
-      // 1. Simpan ke tabel induk (transactions)
+      // Hitung Total HPP dari seluruh isi keranjang
+      double totalHppSemuaItem = 0.0;
+      for (var item in keranjang) {
+        // Asumsikan data dari UI sudah menyediakan total_hpp per item. 
+        // Jika belum, default ke 0.0
+        double hppItem = item['total_hpp'] ?? 0.0; 
+        totalHppSemuaItem += hppItem;
+      }
+      
+      double grossProfit = totalNominal - totalHppSemuaItem;
+
+      // 1. Simpan ke tabel induk (transactions) - Sesuai Skema V2
       int transactionId = await txn.insert('transactions', {
         'invoice_number': invoiceNumber,
         'total_amount': totalNominal,
         'amount_paid': totalNominal,
         'change_amount': 0.0,
+        'total_hpp': totalHppSemuaItem,
+        'gross_profit': grossProfit,
         'status': 'completed',
-        'cashier_device': 'HP Kasir Utama',
       });
 
-      // 2. Looping keranjang, simpan isinya ke tabel anak (transaction_items)
+      // 2. Looping keranjang
       for (var item in keranjang) {
         await txn.insert('transaction_items', {
-          'transaction_id':
-              transactionId, // Hubungkan dengan ID transaksi di atas
+          'transaction_id': transactionId,
           'product_id': item['product_id'],
           'product_name': item['product_name'],
+          'product_type': item['product_type'] ?? 'physical', // Wajib di V2
           'sell_price': item['sell_price'],
+          'hpp_per_unit': item['hpp_per_unit'] ?? 0.0, // Wajib di V2
           'qty': item['qty'],
           'subtotal': item['subtotal'],
+          'total_hpp': item['total_hpp'] ?? 0.0, // Wajib di V2
         });
+        
+        // Catatan: Untuk implementasi nyata nanti, kamu harus menambah logika
+        // insert ke tabel 'stock_deductions' dan update 'stock_batches' 
+        // menggunakan prinsip FIFO di dalam loop ini.
       }
 
-      print(
-        "✅ Transaksi $invoiceNumber dan ${keranjang.length} item berhasil disimpan!",
-      );
+      print("✅ Transaksi $invoiceNumber dan ${keranjang.length} item berhasil disimpan!");
     });
   }
-
 
   // ====================================================
   // AREA DEBUGGING (Hanya untuk testing)
@@ -150,20 +186,18 @@ class DatabaseHelper {
 
     print("\n========== CEK DATABASE MULAI ==========");
     
-    // 1. Cek Tabel Transaksi Induk
     final List<Map<String, dynamic>> transaksi = await db.query('transactions');
     print("📋 TABEL TRANSACTIONS (${transaksi.length} data):");
     for (var row in transaksi) {
-      print("ID: ${row['id']} | Nota: ${row['invoice_number']} | Total: Rp ${row['total_amount']} | Waktu: ${row['created_at']}");
+      print("ID: ${row['id']} | Nota: ${row['invoice_number']} | Total: Rp ${row['total_amount']} | Gross Profit: Rp ${row['gross_profit']}");
     }
 
     print("----------------------------------------");
 
-    // 2. Cek Tabel Item Transaksi
     final List<Map<String, dynamic>> items = await db.query('transaction_items');
     print("🛒 TABEL TRANSACTION_ITEMS (${items.length} data):");
     for (var row in items) {
-      print("Item ID: ${row['id']} | Trx ID: ${row['transaction_id']} | Nama: ${row['product_name']} | Subtotal: Rp ${row['subtotal']}");
+      print("Item ID: ${row['id']} | Trx ID: ${row['transaction_id']} | Nama: ${row['product_name']} | Type: ${row['product_type']}");
     }
 
     print("========== CEK DATABASE SELESAI ==========\n");
