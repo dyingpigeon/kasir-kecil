@@ -155,6 +155,7 @@ class ProductCardItem extends StatelessWidget {
       iconColor: iconColor,
       onTap: onAddTap,
       stockInfo: stock,
+      showAddButton: true,
       footer: null, // Kosongkan footer
     );
   }

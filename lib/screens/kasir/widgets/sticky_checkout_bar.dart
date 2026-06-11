@@ -22,7 +22,7 @@ class StickyCheckoutBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         boxShadow: [
@@ -47,7 +47,7 @@ class StickyCheckoutBar extends StatelessWidget {
                       "Total ($totalItem Item)",
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 14,
+                        fontSize: 10,
                       ),
                     ),
                     if (onRingkasanTap != null) ...[
@@ -64,21 +64,21 @@ class StickyCheckoutBar extends StatelessWidget {
                   "Rp $totalBelanja",
                   style: TextStyle(
                     color: colorScheme.primary,
-                    fontSize: 22,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(width: 20),
+          SizedBox(width: 14),
           IconButton(onPressed: onDeleteTap, icon: Icon(Icons.delete)),
           ElevatedButton(
             onPressed: onBayarTap,
             style: ElevatedButton.styleFrom(
               backgroundColor: colorScheme.primary,
               foregroundColor: colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

@@ -49,15 +49,15 @@ class BaseProductCard extends StatelessWidget {
               children: [
                 // Icon Produk
                 Container(
-                  width: 50,
-                  height: 50,
+                  width: 45,
+                  height: 45,
                   decoration: BoxDecoration(
                     color: iconColor.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(iconData, color: iconColor, size: 28),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 8),
 
                 // Nama & Barcode
                 Expanded(
@@ -71,17 +71,10 @@ class BaseProductCard extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(
-                        "$barcode · $unit",
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
                       if (stockInfo != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          "Stok: $stockInfo",
+                          "Stok: $stockInfo · $unit",
                           style: TextStyle(
                             color: colorScheme.primary,
                             fontSize: 12,
@@ -103,17 +96,9 @@ class BaseProductCard extends StatelessWidget {
                           price,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: 14,
                           ),
                         ),
-                        if (showAddButton) ...[
-                          const SizedBox(height: 4),
-                          Icon(
-                            Icons.add_circle,
-                            color: colorScheme.primary,
-                            size: 28,
-                          ),
-                        ],
                       ],
                     ),
                     // 🔴 Ikon Chevron untuk sinyal "bisa ditekan"
@@ -122,6 +107,15 @@ class BaseProductCard extends StatelessWidget {
                       Icon(
                         Icons.chevron_right,
                         color: colorScheme.onSurface.withOpacity(0.5),
+                      ),
+                    ],
+                    SizedBox(width: 12),
+                    if (showAddButton) ...[
+                      const SizedBox(height: 6),
+                      Icon(
+                        Icons.add_circle,
+                        color: colorScheme.primary,
+                        size: 12,
                       ),
                     ],
                   ],

@@ -53,7 +53,7 @@ class _KasirScreenState extends State<KasirScreen> {
       ).showSnackBar(const SnackBar(content: Text("Keranjang masih kosong!")));
       return;
     }
-    _kasirController.initLayarPembayaran();
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -218,140 +218,155 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   // =======================================================================
-  // ZONA KATALOG & SCAN (PRODUCT MODE)
+  // ZONA KATALOG & SCAN (PRODUCT MODE) - 🔴 VERSI SCROLL SEJAJAR
   // =======================================================================
   Widget _buildKatalogProduk(ColorScheme colorScheme) {
-    // Ambil list produk asli dari Controller
     final listProduk = _produkController.filteredKatalog;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  // 🔴 Trigger fungsi search di ProdukController
-                  onChanged: (value) =>
-                      _produkController.updateSearchKeyword(value),
-                  decoration: InputDecoration(
-                    hintText: "Cari nama atau barcode...",
-                    filled: true,
-                    fillColor: colorScheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: colorScheme.outline.withOpacity(0.3),
+    return CustomScrollView(
+      slivers: [
+        // ==========================================
+        // 1. SEARCH BAR & KAMERA TOGGLE (Sekarang ikut ter-scroll)
+        // ==========================================
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (value) =>
+                        _produkController.updateSearchKeyword(value),
+                    decoration: InputDecoration(
+                      hintText: "Cari nama atau barcode...",
+                      filled: true,
+                      fillColor: colorScheme.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: colorScheme.outline.withOpacity(0.3),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: _isKameraAktif
-                      ? colorScheme.primary
-                      : colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.outline.withOpacity(0.3),
-                  ),
-                ),
-                child: IconButton(
-                  onPressed: () =>
-                      setState(() => _isKameraAktif = !_isKameraAktif),
-                  icon: Icon(
-                    Icons.photo_camera,
+                const SizedBox(width: 8),
+                Container(
+                  decoration: BoxDecoration(
                     color: _isKameraAktif
-                        ? colorScheme.onPrimary
-                        : colorScheme.onSurface,
+                        ? colorScheme.primary
+                        : colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.outline.withOpacity(0.3),
+                    ),
+                  ),
+                  child: IconButton(
+                    onPressed: () =>
+                        setState(() => _isKameraAktif = !_isKameraAktif),
+                    icon: Icon(
+                      Icons.photo_camera,
+                      color: _isKameraAktif
+                          ? colorScheme.onPrimary
+                          : colorScheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
 
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          height: _isKameraAktif ? 180 : 0,
-          margin: EdgeInsets.symmetric(
-            horizontal: 16.0,
-            vertical: _isKameraAktif ? 12.0 : 0,
+        // ==========================================
+        // 2. KAMERA VIEW (Ikut ter-scroll)
+        // ==========================================
+        SliverToBoxAdapter(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            height: _isKameraAktif ? 180 : 0,
+            margin: EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: _isKameraAktif ? 12.0 : 0,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.black87,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: _isKameraAktif
+                ? const Center(
+                    child: Text(
+                      "Memuat Kamera Scanner...",
+                      style: TextStyle(color: Colors.white54),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-          decoration: BoxDecoration(
-            color: Colors.black87,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: _isKameraAktif
-              ? const Center(
-                  child: Text(
-                    "Memuat Kamera Scanner...",
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                )
-              : const SizedBox.shrink(),
         ),
 
-        const SizedBox(height: 12),
-
-        // Asumsi CategoryTabsSection bisa menerima callback atau memanggil _produkController di dalamnya
-        const Padding(
-          padding: EdgeInsets.only(left: 16.0, bottom: 12.0),
-          child: CategoryTabsSection(),
+        // ==========================================
+        // 3. CATEGORY TABS (Ikut ter-scroll)
+        // ==========================================
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(left: 16.0, bottom: 8.0, top: 4.0),
+            child: CategoryTabsSection(),
+          ),
         ),
 
-        Expanded(
-          child: _produkController.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : listProduk.isEmpty
-              ? const Center(child: Text("Produk tidak ditemukan."))
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  itemCount: listProduk.length, // 🔴 Sesuai jumlah data DB
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    // 🔴 Ekstrak item dari database
-                    final item = listProduk[index];
-                    final isJasa = item['type'] == 'service';
+        // ==========================================
+        // 4. DAFTAR PRODUK (Tetap efisien / Lazy Load)
+        // ==========================================
+        if (_produkController.isLoading)
+          const SliverFillRemaining(
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (listProduk.isEmpty)
+          const SliverFillRemaining(
+            child: Center(child: Text("Produk tidak ditemukan.")),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
+            sliver: SliverList.separated(
+              itemCount: listProduk.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = listProduk[index];
+                final isJasa = item['type'] == 'service';
 
-                    return ProductCardItem(
-                      name: item['name'] ?? "Unknown",
-                      barcode: item['barcode'] ?? "-",
-                      unit: item['unit'] ?? "",
-                      stock: isJasa
-                          ? 999
-                          : (item['stock_qty'] ?? 0)
-                                .toInt(), // Jasa tidak pakai stok visual
-                      // activeBatches: isJasa ? 0 : (item['active_batch_count'] ?? 0).toInt(),
-                      price:
-                          "Rp ${item['sell_price']}", // Format harga sederhana
-                      iconData: isJasa
-                          ? Icons.design_services
-                          : Icons.inventory_2_outlined,
-                      iconColor: colorScheme.primary,
-                      // onaTap: () {}, // Kosongkan atau navigasi ke detail jika perlu
-                      onAddTap: () {
-                        // 🔴 Menambahkan ke keranjang menggunakan fungsi KasirController yang benar
-                        _kasirController.tambahProdukKeKeranjang(
-                          productId: item['id'],
-                          productName: item['name'],
-                          productType: item['type'],
-                          sellPrice: (item['sell_price'] as num).toDouble(),
-                        );
-                      },
+                return ProductCardItem(
+                  name: item['name'] ?? "Unknown",
+                  barcode: item['barcode'] ?? "-",
+                  unit: item['unit'] ?? "",
+                  stock: isJasa ? 999 : (item['stock_qty'] ?? 0).toInt(),
+                  price: "Rp ${item['sell_price']}",
+                  iconData: isJasa
+                      ? Icons.design_services
+                      : Icons.inventory_2_outlined,
+                  iconColor: colorScheme.primary,
+                  onAddTap: () {
+                    _kasirController.tambahProdukKeKeranjang(
+                      productId: item['id'],
+                      productName: item['name'],
+                      productType: item['type'],
+                      sellPrice: (item['sell_price'] as num).toDouble(),
                     );
                   },
-                ),
-        ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }

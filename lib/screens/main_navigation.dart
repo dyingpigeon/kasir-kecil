@@ -24,7 +24,7 @@ class _MainNavigationState extends State<MainNavigation> {
     // Pastikan tetap pakai PageStorageKey agar aman di kedua mode
     const KasirScreen(key: PageStorageKey('kasir_tab')),
     const ProdukListScreen(key: PageStorageKey('produk_tab')),
-    const LaporanScreen(key : PageStorageKey('laporan_tab')),
+    const LaporanScreen(key: PageStorageKey('laporan_tab')),
     const Scaffold(body: Center(child: Text("Halaman Setting"))),
   ];
 
@@ -74,6 +74,9 @@ class _MainNavigationState extends State<MainNavigation> {
           : IndexedStack(index: _selectedIndex, children: _pages),
 
       bottomNavigationBar: BottomNavigationBar(
+        iconSize: 18.0,
+        selectedFontSize: 10.0, // Ukuran teks saat dipilih
+        unselectedFontSize: 8.0,
         type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
