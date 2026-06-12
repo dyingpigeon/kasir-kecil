@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
+// 💡 PASTIKAN IMPORT CONTROLLER ANDA SUDAH BENAR DI SINI:
+// import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'dart:math' as math;
 
-
 class ProdukDetailScreen extends StatefulWidget {
-  final String productName;
-  final String productBarcode;
-  final int totalStock;
-  final int activeBatches;
+  final int productId;
+  final dynamic produkController; // Gunakan tipe ProdukController Anda di sini
 
   const ProdukDetailScreen({
     super.key,
-    required this.productName,
-    required this.productBarcode,
-    required this.totalStock,
-    required this.activeBatches,
+    required this.productId,
+    required this.produkController,
   });
 
   @override
@@ -25,46 +22,15 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  // Data internal tiruan
-  final String _vendor = "PT Indofood";
-  final String _category = "Makanan & Minuman";
-  final String _unit = "pcs";
-  final String _price = "Rp 3.500";
-  final String _sourceData = "Database FMCG";
-  final String _noteText = "Simpan di rak 2 bawah. Cek expired Senin.";
-  final String _noteDate = "10 Mei · 08:30";
-
-  final List<Map<String, dynamic>> _dummyBatches = [
-    {
-      "date": "Batch 1 Mei",
-      "sisa": 20,
-      "awal": 50,
-      "modal": "Rp 2.500",
-      "isFIFO": true,
-      "ratio": 20 / 50,
-    },
-    {
-      "date": "Batch 15 Mei",
-      "sisa": 18,
-      "awal": 18,
-      "modal": "Rp 2.800",
-      "isFIFO": false,
-      "ratio": 18 / 18,
-    },
-    {
-      "date": "Batch 28 Mei",
-      "sisa": 10,
-      "awal": 10,
-      "modal": "Rp 2.800",
-      "isFIFO": false,
-      "ratio": 10 / 10,
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+
+    // 💡 Triger pemuatan 5 data detil produk dari DB secara asinkronus saat UI dibuka
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.produkController.loadProductDetails(widget.productId);
+    });
   }
 
   @override
@@ -76,132 +42,203 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   @override
   Widget build(BuildContext context) {
     final theme = ThemeData.dark();
-    final cardColor = const Color(0xFF1E1E24);
-    final backgroundColor = const Color(0xFF121216);
-    final primaryColor = Colors.green;
+    const cardColor = Color(0xFF1E1E24);
+    const backgroundColor = Color(0xFF121216);
+    const primaryColor = Colors.green;
 
     return Theme(
       data: theme,
-      child: Scaffold(
-        backgroundColor: backgroundColor,
-        appBar: AppBar(
-          backgroundColor: backgroundColor,
-          elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: const Text(
-            "Detail Produk",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          centerTitle: true,
-          actions: [
-            TextButton(
-              onPressed: () {},
-              child: const Text(
-                "Edit",
-                style: TextStyle(color: Colors.blueAccent, fontSize: 16),
+      child: ListenableBuilder(
+        listenable: widget.produkController,
+        builder: (context, child) {
+          // 💡 1. Jika controller sedang menarik data dari DB, tampilkan Loading indicator
+          if (widget.produkController.isLoading) {
+            return const Scaffold(
+              backgroundColor: backgroundColor,
+              body: Center(
+                child: CircularProgressIndicator(color: primaryColor),
               ),
-            ),
-          ],
-        ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ==========================================
-            // HEADER CARD
-            // ==========================================
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0), // ✅ FIXED
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
+            );
+          }
+
+          // 💡 2. Ambil data master produk yang sudah matang dari controller
+          final product = widget.produkController.selectedProduct;
+          if (product == null || product.isEmpty) {
+            return Scaffold(
+              backgroundColor: backgroundColor,
+              appBar: AppBar(backgroundColor: backgroundColor, elevation: 0),
+              body: const Center(child: Text("Data produk tidak ditemukan.")),
+            );
+          }
+
+          final String productName = product['name'] ?? "Unknown";
+          final String productBarcode = product['barcode'] ?? "-";
+          final String unitStr = product['unit'] ?? "pcs";
+          final String sellPrice = "Rp ${product['sell_price'] ?? '0'}";
+          final bool isJasa = product['type'] == 'service';
+
+          // Hitung total stok aktual dan jumlah batch aktif dari data riil controller
+          final List<Map<String, dynamic>> activeBatchesList =
+              widget.produkController.activeBatches;
+          final int totalStock = isJasa
+              ? 999
+              : activeBatchesList.fold<int>(
+                  0,
+                  (sum, item) =>
+                      sum + (item['qty_remaining'] as num? ?? 0).toInt(),
+                );
+          final int activeBatchesCount = isJasa ? 0 : activeBatchesList.length;
+
+          return Scaffold(
+            backgroundColor: backgroundColor,
+            appBar: AppBar(
+              backgroundColor: backgroundColor,
+              elevation: 0,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
+              title: const Text(
+                "Detail Produk",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              centerTitle: true,
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    // Aksi edit produk masa depan
+                  },
+                  child: const Text(
+                    "Edit",
+                    style: TextStyle(color: Colors.blueAccent, fontSize: 16),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.productName,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
+              ],
+            ),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ==========================================
+                // HEADER CARD (Dinamis dari database)
+                // ==========================================
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "$_vendor · $_category · $_unit · ${widget.productBarcode}",
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Harga jual",
-                          style: TextStyle(color: Colors.grey, fontSize: 15),
-                        ),
                         Text(
-                          _price,
+                          productName,
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: 22,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          "${product['vendor'] ?? 'Umum'} · ${product['category_name'] ?? 'Kategori'} · $unitStr · $productBarcode",
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              "Harga jual",
+                              style: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 15,
+                              ),
+                            ),
+                            Text(
+                              sellPrice,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8.0),
+                          child: Divider(color: Colors.white10),
+                        ),
+                        // Render progress bar dinamis
+                        _buildSegmentedProgressBar(
+                          totalStock,
+                          activeBatchesCount,
+                          unitStr,
+                          activeBatchesList,
+                        ),
                       ],
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: Divider(color: Colors.white10),
-                    ),
-                    _buildSegmentedProgressBar(),
-                  ],
+                  ),
                 ),
-              ),
-            ),
 
-            // ==========================================
-            // TAB SELECTOR
-            // ==========================================
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicatorColor: primaryColor,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.grey,
-                indicatorSize: TabBarIndicatorSize.tab,
-                tabs: const [
-                  Tab(text: "Stok & Batch"),
-                  Tab(text: "Info produk"),
-                ],
-              ),
-            ),
+                // ==========================================
+                // TAB SELECTOR
+                // ==========================================
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicatorColor: primaryColor,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    tabs: const [
+                      Tab(text: "Stok & Batch"),
+                      Tab(text: "Info produk"),
+                    ],
+                  ),
+                ),
 
-            // ==========================================
-            // TAB VIEW CONTENT
-            // ==========================================
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildStokBatchTab(cardColor),
-                  _buildInfoProdukTab(cardColor),
-                ],
-              ),
+                // ==========================================
+                // TAB VIEW CONTENT
+                // ==========================================
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildStokBatchTab(
+                        cardColor,
+                        productName,
+                        totalStock,
+                        activeBatchesList,
+                        unitStr,
+                      ),
+                      _buildInfoProdukTab(cardColor, product, productBarcode),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildSegmentedProgressBar() {
+  // ==========================================
+  // SEGMENTED PROGRESS BAR WIDGET (Dinamis)
+  // ==========================================
+  Widget _buildSegmentedProgressBar(
+    int totalStock,
+    int activeBatchesCount,
+    String unitStr,
+    List<Map<String, dynamic>> batches,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -209,7 +246,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "${widget.totalStock} $_unit total",
+              "$totalStock $unitStr total",
               style: const TextStyle(
                 color: Colors.green,
                 fontSize: 16,
@@ -217,22 +254,31 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               ),
             ),
             Text(
-              "${widget.activeBatches} batch aktif",
+              "$activeBatchesCount batch aktif",
               style: const TextStyle(color: Colors.grey, fontSize: 13),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
-          children: List.generate(math.max(1, widget.activeBatches), (index) {
-            double fillRatio = 1.0;
-            if (index == 0) fillRatio = 0.4;
+          children: List.generate(math.max(1, activeBatchesCount), (index) {
+            double fillRatio = 0.0;
+
+            // Hitung rasio sisa per-batch untuk indikator bar atas
+            if (batches.isNotEmpty && index < batches.length) {
+              final b = batches[index];
+              final double initial = (b['qty_initial'] as num? ?? 1.0)
+                  .toDouble();
+              final double remaining = (b['qty_remaining'] as num? ?? 0.0)
+                  .toDouble();
+              fillRatio = initial > 0 ? (remaining / initial) : 0.0;
+            }
 
             return Expanded(
               child: Container(
                 height: 6,
                 margin: EdgeInsets.only(
-                  right: index == widget.activeBatches - 1 ? 0 : 4,
+                  right: index == activeBatchesCount - 1 ? 0 : 4,
                 ),
                 decoration: BoxDecoration(
                   color: Colors.white10,
@@ -256,90 +302,34 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     );
   }
 
-  Widget _buildInfoProdukTab(Color cardColor) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            children: [
-              _buildInfoRow("Tipe", "Produk fisik"),
-              _buildInfoRow("Barcode", widget.productBarcode),
-              _buildInfoRow("Kategori", _category),
-              _buildInfoRow("Sumber data", _sourceData, isLink: true),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          "Catatan produk",
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _noteText,
-                style: const TextStyle(fontSize: 14, color: Colors.white),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _noteDate,
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () {},
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            side: const BorderSide(color: Colors.white10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          icon: const Icon(Icons.add, size: 18, color: Colors.grey),
-          label: const Text(
-            "Tambah catatan",
-            style: TextStyle(color: Colors.grey),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStokBatchTab(Color cardColor) {
+  // ==========================================
+  // TAB 1: STOK & BATCH (Dumb UI dari Controller)
+  // ==========================================
+  Widget _buildStokBatchTab(
+    Color cardColor,
+    String productName,
+    int totalStock,
+    List<Map<String, dynamic>> batches,
+    String unitStr,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         ElevatedButton.icon(
           onPressed: () {
+            // Ambtil harga modal dari batch terakhir sebagai acuan input baru jika ada
+            final String lastModal = batches.isNotEmpty
+                ? "Rp ${batches.last['cost_price'] ?? '0'}"
+                : "Rp 0";
+
             Navigator.push(
-              context, // Butuh context agar Flutter tahu posisi layarnya di mana
+              context,
               MaterialPageRoute(
                 builder: (context) => TambahBatchScreen(
-                  productName: widget.productName,
-                  currentStock: 2,
-                  activeBatches: 2,
-                  lastModalPrice: "2",
+                  productName: productName,
+                  currentStock: totalStock,
+                  activeBatches: batches.length,
+                  lastModalPrice: lastModal,
                 ),
               ),
             );
@@ -362,85 +352,233 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
 
         const SizedBox(height: 18),
 
-        ..._dummyBatches.map((batch) {
-          final bool isFifo = batch['isFIFO'] as bool;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
+        if (batches.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32.0),
+            child: Center(
+              child: Text(
+                "Tidak ada batch atau stok aktif.",
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
+          )
+        else
+          ...batches.asMap().entries.map((entry) {
+            final int index = entry.key;
+            final batch = entry.value;
+
+            // Urutan FIFO dari DB query received_at ASC, indeks 0 adalah antrean terlama yang aktif saat ini
+            final bool isFifo = index == 0;
+
+            final double qtyAwal = (batch['qty_initial'] as num? ?? 0.0)
+                .toDouble();
+            final double qtySisa = (batch['qty_remaining'] as num? ?? 0.0)
+                .toDouble();
+            final double ratio = qtyAwal > 0 ? (qtySisa / qtyAwal) : 0.0;
+
+            final String rawDate =
+                batch['received_at'] ?? batch['created_at'] ?? '-';
+            final String formattedDate = rawDate.length > 10
+                ? rawDate.substring(0, 10)
+                : rawDate;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        formattedDate,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isFifo
+                              ? Colors.blue.withOpacity(0.15)
+                              : Colors.green.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          isFifo ? "FIFO aktif sekarang" : "Antrian berikutnya",
+                          style: TextStyle(
+                            color: isFifo ? Colors.blueAccent : Colors.green,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _buildBatchSubInfo("Sisa", "$qtySisa $unitStr"),
+                      _buildBatchSubInfo("Awal", "$qtyAwal $unitStr"),
+                      _buildBatchSubInfo(
+                        "Modal",
+                        "Rp ${batch['cost_price'] ?? '0'}",
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white10,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: ratio,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isFifo ? Colors.orange : Colors.green,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  // ==========================================
+  // TAB 2: INFO PRODUK & CATATAN (Dumb UI dari Controller)
+  // ==========================================
+  Widget _buildInfoProdukTab(
+    Color cardColor,
+    Map<String, dynamic> product,
+    String productBarcode,
+  ) {
+    final List<Map<String, dynamic>> notesList =
+        widget.produkController.productNotes;
+    final String productTypeLabel = product['type'] == 'service'
+        ? "Jasa / Layanan"
+        : "Produk fisik";
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              _buildInfoRow("Tipe", productTypeLabel),
+              _buildInfoRow("Barcode", productBarcode),
+              _buildInfoRow("Kategori", product['category_name'] ?? "Umum"),
+              _buildInfoRow(
+                "Sumber data",
+                product['source_data'] ?? "Lokal Database",
+                isLink: true,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          "Catatan produk",
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Render riwayat catatan riil dari database lokal
+        if (notesList.isEmpty)
+          Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      batch['date'],
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isFifo
-                            ? Colors.blue.withValues(alpha: 0.15)
-                            : Colors.green.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        isFifo ? "FIFO aktif sekarang" : "Antrian berikutnya",
-                        style: TextStyle(
-                          color: isFifo ? Colors.blueAccent : Colors.green,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _buildBatchSubInfo("Sisa", "${batch['sisa']} $_unit"),
-                    _buildBatchSubInfo("Awal", "${batch['awal']} $_unit"),
-                    _buildBatchSubInfo("Modal", batch['modal']),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white10,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: batch['ratio'] as double,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isFifo ? Colors.orange : Colors.green,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            child: const Center(
+              child: Text(
+                "Belum ada catatan untuk produk ini.",
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
             ),
-          );
-        }),
+          )
+        else
+          ...notesList.map((note) {
+            final String noteDateRaw = note['created_at'] ?? '-';
+            final String formattedNoteDate = noteDateRaw.length > 16
+                ? noteDateRaw.substring(0, 16).replaceAll('T', ' ')
+                : noteDateRaw;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    note['note'] ?? "-",
+                    style: const TextStyle(fontSize: 14, color: Colors.white),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    formattedNoteDate,
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ],
+              ),
+            );
+          }),
+
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () {
+            // Aksi tambah catatan masa depan
+          },
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            side: const BorderSide(color: Colors.white10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          icon: const Icon(Icons.add, size: 18, color: Colors.grey),
+          label: const Text(
+            "Tambah catatan",
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
       ],
     );
   }
 
-  // ✅ FIXED: children diganti menjadi child
+  // ==========================================
+  // HELPER REUSABLE WIDGETS (Murni Gambar)
+  // ==========================================
   Widget _buildInfoRow(String label, String value, {bool isLink = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10.0),

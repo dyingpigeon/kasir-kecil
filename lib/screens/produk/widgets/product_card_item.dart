@@ -12,6 +12,7 @@ class ProductCardItem extends StatelessWidget {
   final String price;
   final IconData iconData;
   final Color iconColor;
+  final double fifoRatio; // 💡 DIUBAH: Menampung nilai desimal tunggal rasio batch teratas dari DB
   final VoidCallback? onCardTap;
 
   const ProductCardItem({
@@ -24,6 +25,7 @@ class ProductCardItem extends StatelessWidget {
     required this.price,
     required this.iconData,
     required this.iconColor,
+    required this.fifoRatio, // 💡 Diwajibkan di konstruktor
     required this.onCardTap,
   });
 
@@ -54,8 +56,8 @@ class ProductCardItem extends StatelessWidget {
       onTap: onCardTap ?? () {},
       showAddButton: false, // 🔴 Sesuai UX: Menu stok tidak butuh tombol +
       showChevron: true,
-      stockInfo:
-          null, // 🔴 Sesuai gambar: Info stok ditaruh di dalam barisan progress bar bawah
+      stockInfo: null, // 🔴 Sesuai gambar: Info stok ditaruh di dalam barisan progress bar bawah
+      
       // 🔴 REKAYASA FOOTER SECARA DINAMIS DI SINI
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -83,9 +85,17 @@ class ProductCardItem extends StatelessWidget {
           ),
           const SizedBox(height: 6),
 
-          // Render potongan-potongan Segmented Progress Bar
+          // 💡 SEKARANG PROGRESS BAR 100% AKURAT SECARA FISIK BERDASARKAN FIFO
           Row(
             children: List.generate(math.max(1, activeBatches), (index) {
+              double segmentFill = 0.0;
+
+              if (stock > 0) {
+                // 💡 Logika FIFO: Hanya bar pertama (indeks 0) yang rasionya berkurang mundur.
+                // Bar antrean di belakangnya (indeks > 0) statusnya masih utuh penuh (1.0).
+                segmentFill = (index == 0) ? fifoRatio : 1.0;
+              }
+
               return Expanded(
                 child: Container(
                   height: 6,
@@ -93,10 +103,18 @@ class ProductCardItem extends StatelessWidget {
                     right: index == math.max(1, activeBatches) - 1 ? 0 : 4,
                   ),
                   decoration: BoxDecoration(
-                    color: stock <= 0
-                        ? stockColor.withOpacity(0.3)
-                        : stockColor,
+                    color: Colors.white10, // Background area bar kosong (abu-abu gelap)
                     borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: segmentFill, // 💡 Mengkerut secara real-time mengikuti database!
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: stockColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                   ),
                 ),
               );
