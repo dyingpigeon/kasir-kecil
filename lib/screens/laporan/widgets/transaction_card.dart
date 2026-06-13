@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 // ==========================================
 // KARTU TRANSAKSI
 // ==========================================
@@ -12,14 +11,16 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    Color tagBgColor = Colors.white10;
-    Color tagTextColor = Colors.white70;
+    
+    Color tagBgColor = colorScheme.outlineVariant;
+    Color tagTextColor = colorScheme.onSurfaceVariant;
+    
     if (trx['status'] == 'lunas') {
-      tagBgColor = const Color(0xFF1B3A20);
-      tagTextColor = const Color(0xFFA5D6A7);
+      tagBgColor = colorScheme.primaryContainer;
+      tagTextColor = colorScheme.onPrimaryContainer;
     } else if (trx['status'] == 'void') {
-      tagBgColor = const Color(0xFF3A1B1B);
-      tagTextColor = Colors.redAccent;
+      tagBgColor = colorScheme.errorContainer;
+      tagTextColor = colorScheme.onErrorContainer;
     }
 
     return Container(
@@ -28,6 +29,7 @@ class TransactionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -37,15 +39,16 @@ class TransactionCard extends StatelessWidget {
             children: [
               Text(
                 trx['id'],
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 "${trx['time']} - ${trx['desc']}",
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
+                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
               ),
             ],
           ),
@@ -54,9 +57,10 @@ class TransactionCard extends StatelessWidget {
             children: [
               Text(
                 trx['total'],
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 6),

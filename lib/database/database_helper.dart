@@ -181,25 +181,87 @@ class DatabaseHelper {
   // AREA DEBUGGING (Hanya untuk testing)
   // ====================================================
 
-  Future<void> cekIsiTabelTransaksi() async {
+Future<void> cekIsiTabelTransaksi() async {
     final db = await instance.database;
+    final now = DateTime.now();
 
-    print("\n========== CEK DATABASE MULAI ==========");
-    
-    final List<Map<String, dynamic>> transaksi = await db.query('transactions');
-    print("📋 TABEL TRANSACTIONS (${transaksi.length} data):");
-    for (var row in transaksi) {
-      print("ID: ${row['id']} | Nota: ${row['invoice_number']} | Total: Rp ${row['total_amount']} | Gross Profit: Rp ${row['gross_profit']}");
+    // Format string tanggal untuk filter SQLite (YYYY-MM-DD)
+    final stringHariIni = "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+    // Format string bulan untuk filter SQLite (YYYY-MM)
+    final stringBulanIni = "${now.year}-${now.month.toString().padLeft(2, '0')}";
+
+    print("\n========================================================================");
+    print("🔬 DATABASE DEBUGGER REPORT — DIJALANKAN PADA: ${now.toLocal()}");
+    print("========================================================================");
+
+    // ==========================================
+    // 1. SEMUA DATA TRANSAKSI DI DATABASE
+    // ==========================================
+    final List<Map<String, dynamic>> transaksiAll = await db.query('transactions', orderBy: 'created_at DESC');
+    print("📋 TOTAL DATA TRANSACTIONS DI DB: ${transaksiAll.length} data");
+    for (var row in transaksiAll) {
+      print("   • [ID: ${row['id']}] Nota: ${row['invoice_number']} | Total: Rp ${row['total_amount']} | Untung: Rp ${row['gross_profit']} | Status: ${row['status']} | Tgl: ${row['created_at']}");
     }
 
-    print("----------------------------------------");
+    print("\n------------------------------------------------------------------------");
 
-    final List<Map<String, dynamic>> items = await db.query('transaction_items');
-    print("🛒 TABEL TRANSACTION_ITEMS (${items.length} data):");
+    // ==========================================
+    // 2. TRANSAKSI KHUSUS HARI INI
+    // ==========================================
+    final List<Map<String, dynamic>> transaksiHariIni = await db.rawQuery('''
+      SELECT * FROM transactions 
+      WHERE strftime('%Y-%m-%d', created_at) = ?
+      ORDER BY created_at DESC
+    ''', [stringHariIni]);
+
+    print("📅 TRANSAKSI HARI INI ($stringHariIni): ${transaksiHariIni.length} data");
+    if (transaksiHariIni.isEmpty) {
+      print("   (Belum ada transaksi masuk hari ini)");
+    } else {
+      double totalOmzetHariIni = 0;
+      for (var row in transaksiHariIni) {
+        if (row['status'] == 'completed') {
+          totalOmzetHariIni += (row['total_amount'] as num).toDouble();
+        }
+        print("   • Nota: ${row['invoice_number']} | Jam: ${row['created_at'].toString().substring(11, 16)} | Total: Rp ${row['total_amount']} | [${row['status'].toString().toUpperCase()}]");
+      }
+      print("   ➔ Total Omzet Valid Hari Ini: Rp $totalOmzetHariIni");
+    }
+
+    print("\n------------------------------------------------------------------------");
+
+    // ==========================================
+    // 3. RINGKASAN BULAN INI (MONTHLY METRICS)
+    // ==========================================
+    final List<Map<String, dynamic>> summaryBulanIni = await db.rawQuery('''
+      SELECT 
+        COUNT(*) as total_trx,
+        COALESCE(SUM(total_amount), 0) as total_omzet,
+        COALESCE(SUM(gross_profit), 0) as total_untung
+      FROM transactions 
+      WHERE strftime('%Y-%m', created_at) = ? AND status = 'completed'
+    ''', [stringBulanIni]);
+
+    final int trxBulan = summaryBulanIni.first['total_trx'] as int? ?? 0;
+    final double omzetBulan = (summaryBulanIni.first['total_omzet'] as num?)?.toDouble() ?? 0.0;
+    final double untungBulan = (summaryBulanIni.first['total_untung'] as num?)?.toDouble() ?? 0.0;
+
+    print("📊 RINGKASAN BULAN INI ($stringBulanIni):");
+    print("   • Jumlah Transaksi Sukses : $trxBulan kali");
+    print("   • Total Omzet Kotor        : Rp $omzetBulan");
+    print("   • Estimasi Laba Kotor      : Rp $untungBulan");
+
+    print("\n------------------------------------------------------------------------");
+
+    // ==========================================
+    // 4. DETAIL ITEM YANG TERJUAL
+    // ==========================================
+    final List<Map<String, dynamic>> items = await db.query('transaction_items', orderBy: 'transaction_id DESC');
+    print("🛒 TABEL TRANSACTION_ITEMS (${items.length} data terjual):");
     for (var row in items) {
-      print("Item ID: ${row['id']} | Trx ID: ${row['transaction_id']} | Nama: ${row['product_name']} | Type: ${row['product_type']}");
+      print("   • [Item ID: ${row['id']}] Di Trx ID: ${row['transaction_id']} ➔ Nama: ${row['product_name']} (${row['qty']} ${row['unit'] ?? 'pcs'}) | Subtotal: Rp ${row['subtotal']}");
     }
 
-    print("========== CEK DATABASE SELESAI ==========\n");
+    print("========================= CEK DATABASE SELESAI =========================\n");
   }
 }

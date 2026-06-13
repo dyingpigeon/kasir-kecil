@@ -49,13 +49,13 @@ class BaseProductCard extends StatelessWidget {
               children: [
                 // Icon Produk
                 Container(
-                  width: 45,
-                  height: 45,
+                  // width: 45,
+                  // height: 45,
                   decoration: BoxDecoration(
                     color: iconColor.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(iconData, color: iconColor, size: 28),
+                  child: Icon(iconData, color: iconColor, size: 16),
                 ),
                 const SizedBox(width: 8),
 
@@ -67,7 +67,7 @@ class BaseProductCard extends StatelessWidget {
                       Text(
                         name,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

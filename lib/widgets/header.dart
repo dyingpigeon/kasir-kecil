@@ -36,23 +36,23 @@ class CustomHeader extends StatelessWidget {
                 style: TextStyle(
                   // 🔴 Ganti dari Colors.white menjadi warna onSurface dinamis
                   color: colorScheme.onSurface,
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 2),
+              // const SizedBox(height: 2),
               Text(
                 subtitle,
                 style: TextStyle(
                   // 🔴 Ganti dari Colors.white.withOpacity menjadi warna turunan onSurfaceVariant
                   color: colorScheme.onSurfaceVariant,
-                  fontSize: 14,
+                  fontSize: 12,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 8), // Beri jarak aman antara teks dan tombol
+        // const SizedBox(width: 8), // Beri jarak aman antara teks dan tombol
         // Jika ada actionButton/customButton, tampilkan.
         if (actionButton != null) actionButton!,
         if (customButton != null) ...[const SizedBox(width: 8), customButton!],

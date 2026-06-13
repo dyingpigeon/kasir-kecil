@@ -22,19 +22,21 @@ class BarChartWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant), // 💡 Menambah aksen kontur border
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Colors.grey,
+            style: TextStyle(
+              color: colorScheme.onSurfaceVariant, // 💡 Pengganti Colors.grey
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -56,7 +58,7 @@ class BarChartWidget extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isLast
                             ? colorScheme.primary
-                            : const Color(0xFF1E2036),
+                            : colorScheme.surfaceContainerHighest, // 💡 Pengganti warna statis 1E2036
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),
@@ -65,7 +67,10 @@ class BarChartWidget extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       labels[index],
-                      style: const TextStyle(color: Colors.grey, fontSize: 11),
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant, 
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 );
@@ -79,16 +84,16 @@ class BarChartWidget extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF1E2036),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest, // 💡 Penyelarasan dot legenda
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   "Omzet harian",
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: colorScheme.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -103,10 +108,10 @@ class BarChartWidget extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   "Hari ini",
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: colorScheme.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),

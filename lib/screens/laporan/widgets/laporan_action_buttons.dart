@@ -28,14 +28,16 @@ class LaporanActionButtons extends StatelessWidget {
       onPressed: () {},
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        side: const BorderSide(color: Colors.white24, width: 1),
+        // 💡 Border side disesuaikan dengan outline/outlineVariant dari theme
+        side: BorderSide(color: colorScheme.outline.withOpacity(0.4), width: 1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         backgroundColor: colorScheme.surface,
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          // 💡 Teks tombol disesuaikan dengan warna permukaan surface
+          color: colorScheme.onSurface, 
           fontSize: 14,
           fontWeight: FontWeight.bold,
         ),

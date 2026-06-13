@@ -145,19 +145,17 @@ class _KasirScreenState extends State<KasirScreen> {
 
     return Scaffold(
       body: SafeArea(
-        // 🔴 Menggabungkan 2 Controller agar UI bereaksi jika ada perubahan di salah satunya
         child: ListenableBuilder(
           listenable: Listenable.merge([_kasirController, _produkController]),
           builder: (context, child) {
             return Column(
               children: [
-                // ==========================================
-                // ZONA 1: HEADER
-                // ==========================================
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+                  padding: const EdgeInsets.only(
+                    left: 16.0,
+                    right: 16.0,
+                    top: 8.0,
+                    bottom: 4.0,
                   ),
                   child: CustomHeader(
                     title: "Kasir",
@@ -174,7 +172,7 @@ class _KasirScreenState extends State<KasirScreen> {
                             color: _showTestingDB
                                 ? Colors.redAccent
                                 : colorScheme.onSurfaceVariant,
-                            size: 28,
+                            // size: 28,
                           ),
                           tooltip: "Test DB",
                         ),
@@ -182,8 +180,6 @@ class _KasirScreenState extends State<KasirScreen> {
                     ),
                   ),
                 ),
-
-                const SizedBox(height: 8),
 
                 // ==========================================
                 // ZONA SISIPAN: PANEL TESTING DB
@@ -232,24 +228,52 @@ class _KasirScreenState extends State<KasirScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 8.0,
+              vertical: 4.0,
             ),
             child: Row(
               children: [
+                // ==========================================
+                // TEXTFIELD (DIBUAT SANGAT RAMPING & PENDEK)
+                // ==========================================
                 Expanded(
+                  // 💡 WAJIB TETAP EXPANDED AGAR TIDAK ERROR UNBOUNDED WIDTH
                   child: TextField(
                     onChanged: (value) =>
                         _produkController.updateSearchKeyword(value),
+                    style: const TextStyle(
+                      fontSize: 14,
+                    ), // 💡 Ukuran font dikecilkan
                     decoration: InputDecoration(
                       hintText: "Cari nama atau barcode...",
+                      hintStyle: const TextStyle(fontSize: 14),
                       filled: true,
                       fillColor: colorScheme.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                      isDense: true, // 💡 WAJIB TRUE untuk merampingkan
+                      // Ikon kaca pembesar
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 16, // Ukuran ikon disesuaikan
+                        color: colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 36, // Jarak ikon agar tidak terlalu lebar
+                        minHeight: 0,
+                      ),
+
+                      // 💡 KUNCI RAMPING: Padding vertikal diset SANGAT KECIL (misal: 6 atau 8)
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8), // Agak kotak
+                        borderSide: BorderSide(
+                          color: colorScheme.outline.withOpacity(0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
                           color: colorScheme.outline.withOpacity(0.3),
                         ),
@@ -257,22 +281,32 @@ class _KasirScreenState extends State<KasirScreen> {
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 8),
+
+                // ==========================================
+                // TOMBOL KAMERA (DIKECILKAN MENGIKUTI TEXTFIELD)
+                // ==========================================
                 Container(
+                  height:
+                      32, // 💡 Tinggi dikurangi (dari 38 jadi 32) agar pas dengan padding vertikal TextField: 8
+                  width: 36, // Lebar juga dikurangi
                   decoration: BoxDecoration(
                     color: _isKameraAktif
                         ? colorScheme.primary
                         : colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: colorScheme.outline.withOpacity(0.3),
                     ),
                   ),
                   child: IconButton(
+                    padding: EdgeInsets.zero,
                     onPressed: () =>
                         setState(() => _isKameraAktif = !_isKameraAktif),
                     icon: Icon(
                       Icons.photo_camera,
+                      size: 16, // Ikon kamera disamakan dengan ikon search
                       color: _isKameraAktif
                           ? colorScheme.onPrimary
                           : colorScheme.onSurface,
@@ -336,11 +370,11 @@ class _KasirScreenState extends State<KasirScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 8.0,
+              vertical: 2.0,
             ),
             sliver: SliverList.separated(
               itemCount: listProduk.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 8),
+              separatorBuilder: (context, index) => const SizedBox(height: 1),
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';
@@ -363,6 +397,7 @@ class _KasirScreenState extends State<KasirScreen> {
                       sellPrice: (item['sell_price'] as num).toDouble(),
                     );
                   },
+                  
                 );
               },
             ),

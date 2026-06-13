@@ -4,7 +4,7 @@ class TambahBatchScreen extends StatefulWidget {
   final String productName;
   final int currentStock;
   final int activeBatches;
-  final  lastModalPrice;
+  final dynamic lastModalPrice;
 
   const TambahBatchScreen({
     super.key,
@@ -52,272 +52,281 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = const Color(0xFF121216);
-    final cardColor = const Color(0xFF1E1E24);
-    final inputBgColor = const Color(0xFF2A2A32);
-    final theme = ThemeData.dark();
+    final colorScheme = Theme.of(context).colorScheme;
 
-    return Theme(
-      data: theme,
-      child: Scaffold(
+    final backgroundColor = colorScheme.surface;
+    final cardColor = colorScheme.surfaceContainerHighest;
+    final inputBgColor = colorScheme.surfaceContainerHigh;
+    final primaryColor = colorScheme.primary;
+
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      appBar: AppBar(
         backgroundColor: backgroundColor,
-        appBar: AppBar(
-          backgroundColor: backgroundColor,
-          elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: const Text(
-            "Tambah Batch Restock",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          centerTitle: true,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new, size: 16, color: colorScheme.onSurface),
+          onPressed: () => Navigator.pop(context),
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ==========================================
-              // HEADER INFO PRODUK (KOTAK HIJAU LEMBUT)
-              // ==========================================
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1B2E1E), // Hijau gelap transparan
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.green.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white10,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.ramen_dining,
-                        color: Colors.orangeAccent,
-                        size: 24,
-                      ),
+        title: Text(
+          "Tambah Batch Restock",
+          style: TextStyle(
+            fontSize: 16, 
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      
+      // 💡 KUNCI UTAMA: Gunakan Column sebagai struktur induk utama body Scaffold
+      body: Column(
+        children: [
+          
+          // 1. AREA FORM INPUT (Bisa Di-scroll jika keyboard muncul atau layar pendek)
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ==========================================
+                  // HEADER INFO PRODUK
+                  // ==========================================
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withOpacity(0.12), 
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.green.withOpacity(0.25)),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.productName,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF81C784),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            "Stok saat ini: ${widget.currentStock} pcs (${widget.activeBatches} batch aktif)",
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ==========================================
-              // FORM INPUT CONTAINER
-              // ==========================================
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // INPUT 1: JUMLAH MASUK
-                    _buildLabel("JUMLAH MASUK *"),
-                    Row(
+                    child: Row(
                       children: [
-                        SizedBox(
-                          width: 100,
-                          child: _buildTextField(
-                            controller: _jumlahController,
-                            hint: "24",
-                            keyboardType: TextInputType.number,
-                            bgColor: inputBgColor,
-                            onChanged: _hitungTotalStokBaru,
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.ramen_dining,
+                            color: Colors.orangeAccent,
+                            size: 20,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Text(
-                          "pcs  → total $_totalStockPreview pcs",
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // INPUT 2: HARGA MODAL PER PCS
-                    _buildLabel("HARGA MODAL PER PCS *"),
-                    Row(
-                      children: [
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: _buildTextField(
-                            controller: _modalController,
-                            hint: "Rp 0",
-                            keyboardType: TextInputType.number,
-                            bgColor: inputBgColor,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.productName,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.green,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Stok saat ini: ${widget.currentStock} pcs (${widget.activeBatches} batch aktif)",
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _modalController.text = widget.lastModalPrice;
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: inputBgColor,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 16,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: const BorderSide(color: Colors.white10),
-                            ),
-                          ),
-                          child: Text("= Sama (${widget.lastModalPrice})"),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                  ),
+                  const SizedBox(height: 16),
 
-                    // INPUT 3: TANGGAL MASUK
-                    _buildLabel("TANGGAL MASUK"),
-                    _buildTextField(
-                      controller: _tanggalController,
-                      hint: "Pilih tanggal",
-                      bgColor: inputBgColor,
+                  // ==========================================
+                  // FORM INPUT CONTAINER
+                  // ==========================================
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(height: 16),
-
-                    // INPUT 4: CATATAN / NO FAKTUR
-                    _buildLabel("CATATAN / NO. FAKTUR"),
-                    _buildTextField(
-                      controller: _catatanController,
-                      hint: "opsional",
-                      bgColor: inputBgColor,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ==========================================
-              // KOTAK INFORMASI / EDUKASI FIFO
-              // ==========================================
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(
-                    0xFF0D1E2D,
-                  ), // Biru gelap transparan khas info box
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue.withOpacity(0.2)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.info_outline,
-                      color: Colors.blueAccent,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        "Batch ini akan masuk antrian FIFO paling akhir. Stok lama (${widget.currentStock} pcs) akan habis duluan sebelum batch ini dipotong.",
-                        style: const TextStyle(
-                          color: Color(0xFF90CAF9),
-                          fontSize: 13,
-                          height: 1.4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel("JUMLAH MASUK *", colorScheme),
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 90,
+                              child: _buildTextField(
+                                controller: _jumlahController,
+                                hint: "24",
+                                keyboardType: TextInputType.number,
+                                bgColor: inputBgColor,
+                                colorScheme: colorScheme,
+                                onChanged: _hitungTotalStokBaru,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              "pcs  → total $_totalStockPreview pcs",
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 14),
+                        _buildLabel("HARGA MODAL PER PCS *", colorScheme),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildTextField(
+                                controller: _modalController,
+                                hint: "Rp 0",
+                                keyboardType: TextInputType.number,
+                                bgColor: inputBgColor,
+                                colorScheme: colorScheme,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _modalController.text = widget.lastModalPrice.toString().replaceAll("Rp ", "");
+                                });
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: inputBgColor,
+                                foregroundColor: colorScheme.onSurface,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                  side: BorderSide(color: colorScheme.outlineVariant),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: Text(
+                                "= Sama (${widget.lastModalPrice})",
+                                style: TextStyle(fontSize: 11, color: colorScheme.onSurface),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildLabel("TANGGAL MASUK", colorScheme),
+                        _buildTextField(
+                          controller: _tanggalController,
+                          hint: "Pilih tanggal",
+                          bgColor: inputBgColor,
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 14),
+                        _buildLabel("CATATAN / NO. FAKTUR", colorScheme),
+                        _buildTextField(
+                          controller: _catatanController,
+                          hint: "opsional",
+                          bgColor: inputBgColor,
+                          colorScheme: colorScheme,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
+                  ),
+                  const SizedBox(height: 16),
 
-              // ==========================================
-              // ACTION BUTTONS (SIMPAN & BATAL)
-              // ==========================================
-              ElevatedButton(
-                onPressed: () {
-                  // LOGIKA SIMPAN BATCH
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  // ==========================================
+                  // KOTAK INFORMASI / EDUKASI FIFO
+                  // ==========================================
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer.withOpacity(0.2), 
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: colorScheme.secondary.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, color: colorScheme.secondary, size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            "Batch ini akan masuk antrian FIFO paling akhir. Stok lama (${widget.currentStock} pcs) akan habis duluan sebelum batch ini dipotong.",
+                            style: TextStyle(
+                              color: colorScheme.onSecondaryContainer,
+                              fontSize: 11,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                child: const Text(
-                  "Simpan batch baru",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                ],
               ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: Colors.white10),
-                  ),
-                ),
-                child: const Text(
-                  "Batal",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+
+          // 2. 💡 AREA TOMBOL AKSI UTAMA (Di luar ScrollView agar nempel di bawah terus)
+          Padding(
+            padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 16.0, top: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: colorScheme.onPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    "Simpan batch baru",
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: colorScheme.outlineVariant),
+                    ),
+                  ),
+                  child: Text(
+                    "Batal",
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildLabel(String text) {
+  Widget _buildLabel(String text, ColorScheme colorScheme) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
+      padding: const EdgeInsets.only(bottom: 6.0),
       child: Text(
         text,
-        style: const TextStyle(
-          color: Colors.grey,
-          fontSize: 12,
+        style: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 10, // 💡 Perkecil label kapital dari 12 ke 10
           fontWeight: FontWeight.bold,
           letterSpacing: 0.5,
         ),
@@ -330,29 +339,31 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     required String hint,
     TextInputType keyboardType = TextInputType.text,
     required Color bgColor,
+    required ColorScheme colorScheme,
     Function(String)? onChanged,
   }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
       onChanged: onChanged,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: colorScheme.onSurface), // 💡 Input teks perkecil ke 13
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white24),
+        hintStyle: TextStyle(color: colorScheme.onSurfaceVariant.withOpacity(0.4), fontSize: 13), // 💡 Hint teks perkecil ke 13
         filled: true,
         fillColor: bgColor,
+        isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 14,
+          horizontal: 10,
+          vertical: 10, // 💡 Rampingkan form padding dari 14 ke 10
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.white10),
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.green, width: 1),
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
       ),
     );

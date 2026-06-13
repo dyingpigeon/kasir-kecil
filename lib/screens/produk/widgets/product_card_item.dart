@@ -70,7 +70,7 @@ class ProductCardItem extends StatelessWidget {
                 "$stock $unit",
                 style: TextStyle(
                   color: stockColor,
-                  fontSize: 12,
+                  fontSize: 10,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -78,7 +78,7 @@ class ProductCardItem extends StatelessWidget {
                 "$activeBatches batch aktif",
                 style: TextStyle(
                   color: colorScheme.onSurfaceVariant,
-                  fontSize: 12,
+                  fontSize: 10,
                 ),
               ),
             ],

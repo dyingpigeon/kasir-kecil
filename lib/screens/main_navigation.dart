@@ -11,7 +11,7 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int _selectedIndex = 1;
+  int _selectedIndex = 2;
 
   // ========================================================
   // 🔴 SAKELAR ANIMASI: Ganti ke false jika tidak ingin ada animasi

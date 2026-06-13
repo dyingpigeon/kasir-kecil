@@ -1,71 +1,91 @@
 import 'package:flutter/material.dart';
 import 'dashed_divider.dart';
 
-// ==========================================
-// KARTU RINCIAN KEUANGAN (HPP, Laba, dll)
-// ==========================================
 class FinancialDetailsCard extends StatelessWidget {
-  const FinancialDetailsCard({super.key});
+  final String omzet;
+  final String hpp;
+  final String labaKotor;
+  final String beban;
+  final String labaBersih;
+
+  const FinancialDetailsCard({
+    super.key,
+    required this.omzet,
+    required this.hpp,
+    required this.labaKotor,
+    required this.beban,
+    required this.labaBersih,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FinRow(label: "Omzet produk", value: "Rp 287.500"),
-          _FinRow(label: "HPP (FIFO)", value: "−Rp 198.300", isGrey: true),
+          _FinRow(label: "Omzet produk", value: omzet, colorScheme: colorScheme),
+          _FinRow(label: "HPP (FIFO)", value: "−$hpp", isGrey: true, colorScheme: colorScheme),
           const SizedBox(height: 8),
-          _FinRow(label: "Laba kotor", value: "Rp 89.200", isBold: true),
+          _FinRow(label: "Laba kotor", value: labaKotor, isBold: true, colorScheme: colorScheme),
           _FinRow(
             label: "Beban kerugian",
-            value: "−Rp 7.500",
-            valueColor: Colors.redAccent,
+            value: "−$beban",
+            valueColor: colorScheme.error,
+            colorScheme: colorScheme,
           ),
           const SizedBox(height: 8),
           _FinRow(
             label: "Laba bersih",
-            value: "Rp 81.700",
+            value: labaBersih,
             isBold: true,
-            valueColor: Colors.green,
+            isSuccess: true,
+            colorScheme: colorScheme,
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.0),
-            child: DashedDivider(),
-          ),
-          const Text(
-            "Rp 45.000 dari 3 transaksi kalkulator tidak masuk perhitungan laba",
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
+          // Hapus bagian info "Rp 45.000 kalkulator..." karena itu juga hardcode lama
         ],
       ),
     );
   }
 }
 
+// _FinRow biarkan sama persis seperti yang kamu punya sebelumnya
 class _FinRow extends StatelessWidget {
   final String label;
   final String value;
   final bool isBold;
   final bool isGrey;
+  final bool isSuccess;
   final Color? valueColor;
+  final ColorScheme colorScheme;
 
   const _FinRow({
     required this.label,
     required this.value,
     this.isBold = false,
     this.isGrey = false,
+    this.isSuccess = false,
     this.valueColor,
+    required this.colorScheme,
   });
 
   @override
   Widget build(BuildContext context) {
+    final labelColor = isGrey ? colorScheme.onSurfaceVariant : colorScheme.onSurface;
+    Color actualValueColor = colorScheme.onSurface;
+    if (valueColor != null) {
+      actualValueColor = valueColor!;
+    } else if (isSuccess) {
+      actualValueColor = Colors.green; 
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
@@ -74,7 +94,7 @@ class _FinRow extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: isGrey ? Colors.grey : Colors.white,
+              color: labelColor,
               fontSize: 14,
               fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
             ),
@@ -82,7 +102,7 @@ class _FinRow extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              color: valueColor ?? Colors.white,
+              color: actualValueColor,
               fontSize: 14,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
             ),

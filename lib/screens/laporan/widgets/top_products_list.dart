@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 // ==========================================
 // DAFTAR TOP PRODUK
 // ==========================================
@@ -22,14 +21,15 @@ class TopProductsList extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outlineVariant), // 💡 Ditambahkan border tipis agar senada dengan kartu lainnya
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Colors.grey,
+            style: TextStyle(
+              color: colorScheme.onSurfaceVariant, // 💡 Pengganti Colors.grey
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -46,14 +46,14 @@ class TopProductsList extends StatelessWidget {
                     width: 24,
                     child: Text(
                       "$idx",
-                      style: const TextStyle(color: Colors.grey, fontSize: 14),
+                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 14),
                     ),
                   ),
                   Expanded(
                     child: Text(
                       prod['name'],
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: colorScheme.onSurface, // 💡 Pengganti Colors.white
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
@@ -61,7 +61,7 @@ class TopProductsList extends StatelessWidget {
                   ),
                   Text(
                     prod['qty'],
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
                   const SizedBox(width: 12),
                   SizedBox(
@@ -69,8 +69,8 @@ class TopProductsList extends StatelessWidget {
                     child: Text(
                       prod['total'],
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: colorScheme.onSurface, // 💡 Pengganti Colors.white
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),

@@ -4,24 +4,51 @@ import '../widgets/laporan_action_buttons.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/transaction_card.dart';
 
-// ==========================================
-// VIEW: HARIAN & KEMARIN
-// ==========================================
 class DailyLaporanView extends StatelessWidget {
+  final String dateLabel;
+  final Map<String, dynamic> ringkasan;
   final List<Map<String, dynamic>> transactions;
-  const DailyLaporanView({super.key, required this.transactions});
+
+  const DailyLaporanView({
+    super.key, 
+    required this.dateLabel,
+    required this.ringkasan,
+    required this.transactions,
+  });
+
+  // Helper Format Rupiah Internal
+  String _fmt(double angka) {
+    if (angka >= 1000000) return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
+    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
+    return 'Rp ${angka.toStringAsFixed(0)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    // EKSTRAK DATA DARI CONTROLLER
+    final omzet = (ringkasan['total_revenue'] as num?)?.toDouble() ?? 0.0;
+    final labaBersih = (ringkasan['net_profit'] as num?)?.toDouble() ?? 0.0;
+    final hpp = (ringkasan['total_hpp'] as num?)?.toDouble() ?? 0.0;
+    final labaKotor = (ringkasan['gross_profit'] as num?)?.toDouble() ?? 0.0;
+    final bebanRugi = (ringkasan['total_loss'] as num?)?.toDouble() ?? 0.0;
+    final totalTrx = (ringkasan['total_transactions'] as num?)?.toInt() ?? 0;
+
+    final margin = omzet > 0 ? (labaBersih / omzet) * 100 : 0.0;
+    final avgTrx = totalTrx > 0 ? omzet / totalTrx : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
           child: Text(
-            "Minggu, 29 Mei 2026",
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            dateLabel, // 💡 Menampilkan tanggal riil!
+            style: TextStyle(
+              fontSize: 14, 
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface, 
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -30,55 +57,70 @@ class DailyLaporanView extends StatelessWidget {
             Expanded(
               child: MetricCard(
                 title: "Omzet",
-                value: "Rp 287.500",
-                subtitle: "+12% vs kemarin",
-                subtitleColor: colorScheme.error,
+                value: _fmt(omzet),
+                subtitle: "Riil hari ini",
+                subtitleColor: colorScheme.primary, 
               ),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: MetricCard(
                 title: "Laba bersih",
-                value: "Rp 81.700",
-                subtitle: "margin 28%",
+                value: _fmt(labaBersih),
+                subtitle: "margin ${margin.toStringAsFixed(1)}%",
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        const Row(
+        Row(
           children: [
             Expanded(
               child: MetricCard(
                 title: "Transaksi",
-                value: "24",
-                subtitle: "avg Rp 11.979",
+                value: "$totalTrx",
+                subtitle: "avg ${_fmt(avgTrx)}",
               ),
             ),
-            SizedBox(width: 12),
-            Expanded(
+            const SizedBox(width: 12),
+            const Expanded(
               child: MetricCard(
                 title: "Item terjual",
-                value: "61",
-                subtitle: "18 produk",
+                value: "-", // Placeholder sementara (belum dihitung di query)
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        const FinancialDetailsCard(),
+        
+        // 💡 Memasukkan data riil ke kartu rincian keuangan
+        FinancialDetailsCard(
+          omzet: _fmt(omzet),
+          hpp: _fmt(hpp),
+          labaKotor: _fmt(labaKotor),
+          beban: _fmt(bebanRugi),
+          labaBersih: _fmt(labaBersih),
+        ),
+        
         const SizedBox(height: 16),
         const LaporanActionButtons(showAudit: true),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           "TRANSAKSI",
           style: TextStyle(
-            color: Colors.grey,
+            color: colorScheme.onSurfaceVariant, 
             fontSize: 13,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 12),
+        if (transactions.isEmpty)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text("Belum ada transaksi.", style: TextStyle(color: colorScheme.onSurfaceVariant)),
+            )
+          ),
         ...transactions.map((trx) => TransactionCard(trx: trx)),
       ],
     );

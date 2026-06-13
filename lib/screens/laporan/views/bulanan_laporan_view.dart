@@ -1,28 +1,55 @@
 import 'package:flutter/material.dart';
 import '../widgets/bar_chart_widget.dart';
-import '../widgets/financial_details_card.dart';
 import '../widgets/laporan_action_buttons.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/top_products_list.dart';
-import '../widgets/transaction_card.dart';
-
 
 // ==========================================
 // VIEW: BULANAN
 // ==========================================
 class MonthlyLaporanView extends StatelessWidget {
+  final String dateLabel;
+  final Map<String, dynamic> ringkasan;
   final List<Map<String, dynamic>> topProducts;
   final List<Map<String, dynamic>> dailySummaries;
+  final VoidCallback onPrevMonth;
+  final VoidCallback onNextMonth;
+  final bool canTutupBuku;
+  final VoidCallback onTutupBuku;
 
   const MonthlyLaporanView({
     super.key,
+    required this.dateLabel,
+    required this.ringkasan,
     required this.topProducts,
     required this.dailySummaries,
+    required this.onPrevMonth,
+    required this.onNextMonth,
+    required this.canTutupBuku,
+    required this.onTutupBuku,
   });
+
+  String _fmt(double angka) {
+    if (angka >= 1000000) return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
+    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
+    return 'Rp ${angka.toStringAsFixed(0)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    final omzet = (ringkasan['total_revenue'] as num?)?.toDouble() ?? 0.0;
+    final labaBersih = (ringkasan['net_profit'] as num?)?.toDouble() ?? 0.0;
+    final margin = omzet > 0 ? (labaBersih / omzet) * 100 : 0.0;
+
+    // Ekstrak data untuk keperluan BarChartWidget
+    final List<String> chartLabels = dailySummaries.map((e) => e['date'].toString().split('-').last).toList();
+    final List<int> chartHeights = dailySummaries.map((e) {
+      final val = double.tryParse(e['total'].toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+      return (val / 10000).clamp(1, 10).toInt(); // Normalisasi skala tinggi batang
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -30,92 +57,65 @@ class MonthlyLaporanView extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios,
-                size: 14,
-                color: Colors.grey,
-              ),
-              onPressed: () {},
+              icon: Icon(Icons.arrow_back_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              onPressed: onPrevMonth,
             ),
-            const Text(
-              "Mei 2026",
+            Text(
+              dateLabel,
               style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
+                color: colorScheme.onSurface,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
               ),
             ),
             IconButton(
-              icon: const Icon(
-                Icons.arrow_forward_ios,
-                size: 14,
-                color: Colors.grey,
-              ),
-              onPressed: () {},
+              icon: Icon(Icons.arrow_forward_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              onPressed: onNextMonth,
             ),
           ],
         ),
         const SizedBox(height: 8),
-        const Row(
+        Row(
           children: [
             Expanded(
               child: MetricCard(
-                title: "Omzet bulan ini",
-                value: "Rp 4,2 jt",
-                subtitle: "+8% vs Apr",
-                subtitleColor: Colors.green,
+                title: "Omzet Bulan Ini",
+                value: _fmt(omzet),
+                subtitle: "Total kotor",
+                subtitleColor: colorScheme.primary,
               ),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: MetricCard(
-                title: "Laba bersih",
-                value: "Rp 1,1 jt",
-                subtitle: "margin 26%",
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Row(
-          children: [
-            Expanded(
-              child: MetricCard(
-                title: "Transaksi",
-                value: "312",
-                subtitle: "avg Rp 13.461",
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: MetricCard(
-                title: "Beban kerugian",
-                value: "Rp 42.500",
-                subtitle: "5 kejadian",
-                subtitleColor: Colors.redAccent,
-                valueColor: Colors.redAccent,
+                title: "Laba Bersih",
+                value: _fmt(labaBersih),
+                subtitle: "margin ${margin.toStringAsFixed(1)}%",
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        const BarChartWidget(
-          title: "Omzet harian — Mei 2026",
-          labels: ["1", "5", "10", "15", "20", "25", "29"],
-          heights: [4, 6, 3, 7, 6, 9, 8],
-          showLegend: true,
-        ),
+        if (dailySummaries.isNotEmpty)
+          BarChartWidget(
+            title: "Tren Omzet Harian — $dateLabel",
+            labels: chartLabels,
+            heights: chartHeights,
+            showLegend: false,
+            barWidth: 20,
+          ),
         const SizedBox(height: 16),
-        TopProductsList(title: "TOP PRODUK BULAN INI", products: topProducts),
+        TopProductsList(title: "TOP PRODUK $dateLabel", products: topProducts),
         const SizedBox(height: 16),
+        
+        // Riwayat list rangkuman hari singkat
         ...dailySummaries.map((day) {
           return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white10),
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -125,60 +125,52 @@ class MonthlyLaporanView extends StatelessWidget {
                   children: [
                     Text(
                       day['date'],
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: colorScheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      day['tx'],
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                      "Rangkuman harian",
+                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
                     ),
                   ],
                 ),
                 Text(
                   day['total'],
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ],
             ),
           );
         }),
-        Center(
-          child: TextButton(
-            onPressed: () {},
-            child: const Text(
-              "Lihat semua transaksi bulan ini →",
-              style: TextStyle(
-                color: Colors.grey,
-                decoration: TextDecoration.underline,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ),
         const SizedBox(height: 8),
         const LaporanActionButtons(showAudit: true),
-        const SizedBox(height: 24),
-        Center(
-          child: TextButton(
-            onPressed: () {},
-            child: const Text(
-              "Tutup buku Mei 2026",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+        
+        // 💡 Tombol Tutup Buku Dinamis sesuai Syarat Periode
+        if (canTutupBuku) ...[
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: onTutupBuku,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.errorContainer,
+              foregroundColor: colorScheme.onErrorContainer,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+            child: Text(
+              "Kunci & Tutup Buku $dateLabel",
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

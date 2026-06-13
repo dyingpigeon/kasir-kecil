@@ -22,7 +22,7 @@ class _CategoryTabsSectionState extends State<CategoryTabsSection> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SizedBox(
-      height: 40,
+      height: 30,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
@@ -34,7 +34,7 @@ class _CategoryTabsSectionState extends State<CategoryTabsSection> {
             onTap: () => setState(() => selectedIndex = index),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
               decoration: BoxDecoration(
                 // Jika aktif pakai warna primer, jika tidak pakai warna surface/kartu
                 color: isSelected ? colorScheme.primary : colorScheme.surface,
@@ -49,6 +49,7 @@ class _CategoryTabsSectionState extends State<CategoryTabsSection> {
                 child: Text(
                   categories[index],
                   style: TextStyle(
+                    fontSize: 14,
                     color: isSelected
                         ? colorScheme.onPrimary
                         : colorScheme.onSurfaceVariant,

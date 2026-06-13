@@ -87,9 +87,11 @@ class _ProdukListScreen extends State<ProdukListScreen> {
             return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+                  padding: const EdgeInsets.only(
+                    left: 16.0,
+                    right: 16.0,
+                    top: 8.0,
+                    bottom: 4.0,
                   ),
                   child: CustomHeader(
                     title: "Produk",
@@ -107,44 +109,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-
-                Expanded(
-                  child: _buildKatalogProduk(colorScheme),
-                  // child: ListView.separated(
-                  //   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  //   itemCount: 10,
-                  //   separatorBuilder: (context, index) =>
-                  //       const SizedBox(height: 8),
-                  //   itemBuilder: (context, index) {
-                  //     return ProductCardItem(
-                  //       name: "Produk Katalog #${index + 1}",
-                  //       barcode: "899000000$index",
-                  //       unit: "pcs",
-                  //       stock: index == 2 ? 0 : 10,
-                  //       price: "Rp 5.000",
-                  //       iconData: Icons.inventory_2_outlined,
-                  //       iconColor: colorScheme.primary,
-                  //       activeBatches: 2,
-                  //       onCardTap: () {
-                  //         // 🔴 INI CARA MANGGILNYA
-                  //         Navigator.push(
-                  //           context, // Butuh context agar Flutter tahu posisi layarnya di mana
-                  //           MaterialPageRoute(
-                  //             builder: (context) => ProdukDetailScreen(
-                  //               // Kirim data spesifik dari item yang sedang diklik ke halaman detail
-                  //               productName: "Produk Katalog #${index + 1}",
-                  //               productBarcode: "899000000$index",
-                  //               totalStock: index == 2 ? 0 : 10,
-                  //               activeBatches: 2,
-                  //             ),
-                  //           ),
-                  //         );
-                  //       },
-                  //     );
-                  //   },
-                  // ),
-                ),
+                Expanded(child: _buildKatalogProduk(colorScheme)),
               ],
             );
           },
@@ -165,24 +130,52 @@ class _ProdukListScreen extends State<ProdukListScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 8.0,
+              vertical: 4.0,
             ),
             child: Row(
               children: [
+                // ==========================================
+                // TEXTFIELD (DIBUAT SANGAT RAMPING & PENDEK)
+                // ==========================================
                 Expanded(
+                  // 💡 WAJIB TETAP EXPANDED AGAR TIDAK ERROR UNBOUNDED WIDTH
                   child: TextField(
                     onChanged: (value) =>
                         _produkController.updateSearchKeyword(value),
+                    style: const TextStyle(
+                      fontSize: 14,
+                    ), // 💡 Ukuran font dikecilkan
                     decoration: InputDecoration(
                       hintText: "Cari nama atau barcode...",
+                      hintStyle: const TextStyle(fontSize: 14),
                       filled: true,
                       fillColor: colorScheme.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                      isDense: true, // 💡 WAJIB TRUE untuk merampingkan
+                      // Ikon kaca pembesar
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 16, // Ukuran ikon disesuaikan
+                        color: colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 36, // Jarak ikon agar tidak terlalu lebar
+                        minHeight: 0,
+                      ),
+
+                      // 💡 KUNCI RAMPING: Padding vertikal diset SANGAT KECIL (misal: 6 atau 8)
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8), // Agak kotak
+                        borderSide: BorderSide(
+                          color: colorScheme.outline.withOpacity(0.3),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
                           color: colorScheme.outline.withOpacity(0.3),
                         ),
@@ -190,22 +183,32 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 8),
+
+                // ==========================================
+                // TOMBOL KAMERA (DIKECILKAN MENGIKUTI TEXTFIELD)
+                // ==========================================
                 Container(
+                  height:
+                      32, // 💡 Tinggi dikurangi (dari 38 jadi 32) agar pas dengan padding vertikal TextField: 8
+                  width: 36, // Lebar juga dikurangi
                   decoration: BoxDecoration(
                     color: _isKameraAktif
                         ? colorScheme.primary
                         : colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: colorScheme.outline.withOpacity(0.3),
                     ),
                   ),
                   child: IconButton(
+                    padding: EdgeInsets.zero,
                     onPressed: () =>
                         setState(() => _isKameraAktif = !_isKameraAktif),
                     icon: Icon(
                       Icons.photo_camera,
+                      size: 16, // Ikon kamera disamakan dengan ikon search
                       color: _isKameraAktif
                           ? colorScheme.onPrimary
                           : colorScheme.onSurface,
@@ -269,11 +272,11 @@ class _ProdukListScreen extends State<ProdukListScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 8.0,
+              vertical: 2.0,
             ),
             sliver: SliverList.separated(
               itemCount: listProduk.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 8),
+              separatorBuilder: (context, index) => const SizedBox(height: 1),
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';
