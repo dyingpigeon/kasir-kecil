@@ -1,6 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import 'dart:convert';
 
 class DatabaseHelperNew {
   static const String _databaseName = "kasir_digital.db";
@@ -643,7 +642,7 @@ class DatabaseHelperNew {
         'product_id': 1,
         'purchase_price': 2500.0,
         'qty_initial': 50.0,
-        'qty_remaining': 20.0,
+        'qty_remaining': 40.0,
         'barcode_at_batch': '8999999045055',
         'received_at': '2026-05-01 08:00:00',
         'note': 'Batch awal',

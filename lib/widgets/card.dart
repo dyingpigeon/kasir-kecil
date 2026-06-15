@@ -1,31 +1,29 @@
 import 'package:flutter/material.dart';
 
 class BaseProductCard extends StatelessWidget {
-  final String name;
-  final String barcode;
-  final String unit;
-  final String price;
-  final IconData iconData;
-  final Color iconColor;
-  final VoidCallback onTap;
+  final String title;
+  final String? subtitle;
+  final String? subSubtitle;
+
+  final IconData? leadingIcon;
+  final Color? leadingIconColor;
+
+  final Widget?
+  trailing; // 🔴 Pengganti 'price', 'showChevron', 'showAddButton'
   final Widget? footer;
-  final bool showAddButton; // 🔴 Opsi menampilkan ikon +
-  final int? stockInfo; // 🔴 Opsi menampilkan teks stok (jika ada)
-  final bool showChevron;
+
+  final VoidCallback? onTap;
 
   const BaseProductCard({
     super.key,
-    required this.name,
-    required this.barcode,
-    required this.unit,
-    required this.price,
-    required this.iconData,
-    required this.iconColor,
-    required this.onTap,
+    required this.title,
+    this.subtitle,
+    this.subSubtitle,
+    this.leadingIcon,
+    this.leadingIconColor,
+    this.trailing,
     this.footer,
-    this.showAddButton = false, // Default false
-    this.stockInfo, // Default null
-    this.showChevron = false,
+    this.onTap,
   });
 
   @override
@@ -47,34 +45,59 @@ class BaseProductCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                // Icon Produk
-                Container(
-                  // width: 45,
-                  // height: 45,
-                  decoration: BoxDecoration(
-                    color: iconColor.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
+                // ==========================================
+                // KIRI: LEADING ICON (Opsional)
+                // ==========================================
+                if (leadingIcon != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: (leadingIconColor ?? colorScheme.primary)
+                          .withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      leadingIcon,
+                      color: leadingIconColor ?? colorScheme.primary,
+                      size: 20,
+                    ),
                   ),
-                  child: Icon(iconData, color: iconColor, size: 16),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 12),
+                ],
 
-                // Nama & Barcode
+                // ==========================================
+                // TENGAH: TITLE, SUBTITLE, SUB-SUBTITLE
+                // ==========================================
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 1. TITLE Utama
                       Text(
-                        name,
+                        title,
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      if (stockInfo != null) ...[
+
+                      // 2. SUBTITLE (Misal: Barcode, atau Kategori)
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          "Stok: $stockInfo · $unit",
+                          subtitle!,
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+
+                      // 3. SUB-SUBTITLE (Misal: Informasi Stok)
+                      if (subSubtitle != null && subSubtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subSubtitle!,
                           style: TextStyle(
                             color: colorScheme.primary,
                             fontSize: 12,
@@ -86,44 +109,16 @@ class BaseProductCard extends StatelessWidget {
                   ),
                 ),
 
-                // Harga & Tombol +
-                Row(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          price,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                    // 🔴 Ikon Chevron untuk sinyal "bisa ditekan"
-                    if (showChevron) ...[
-                      const SizedBox(width: 8),
-                      Icon(
-                        Icons.chevron_right,
-                        color: colorScheme.onSurface.withOpacity(0.5),
-                      ),
-                    ],
-                    SizedBox(width: 12),
-                    if (showAddButton) ...[
-                      const SizedBox(height: 6),
-                      Icon(
-                        Icons.add_circle,
-                        color: colorScheme.primary,
-                        size: 12,
-                      ),
-                    ],
-                  ],
-                ),
+                // ==========================================
+                // KANAN: TRAILING WIDGET (Sangat Fleksibel)
+                // ==========================================
+                if (trailing != null) ...[const SizedBox(width: 12), trailing!],
               ],
             ),
 
-            // Slot Footer (untuk progress bar batch)
+            // ==========================================
+            // BAWAH: FOOTER (Opsional)
+            // ==========================================
             if (footer != null) ...[const SizedBox(height: 12), footer!],
           ],
         ),

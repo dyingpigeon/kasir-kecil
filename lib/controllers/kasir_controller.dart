@@ -81,6 +81,8 @@ class KasirController extends ChangeNotifier {
     required String productName,
     required String productType, // 'physical' atau 'service'
     required double sellPrice,
+    double pilihanQty =
+        1.0, // 💡 KUNCI 1: Tambahkan parameter pilihanQty dengan default 1.0
   }) async {
     // Cek apakah produk sudah ada di keranjang
     final index = _keranjang.indexWhere(
@@ -88,8 +90,9 @@ class KasirController extends ChangeNotifier {
     );
 
     if (index != -1) {
-      // Sudah ada — tambah qty
-      _keranjang[index]['qty'] = (_keranjang[index]['qty'] as double) + 1.0;
+      // Already exists — 💡 KUNCI 2: Ganti + 1.0 menjadi + pilihanQty (untuk tombol plus-minus biasa)
+      _keranjang[index]['qty'] =
+          (_keranjang[index]['qty'] as double) + pilihanQty;
       _keranjang[index]['subtotal'] =
           _keranjang[index]['qty'] * _keranjang[index]['sell_price'];
 
@@ -98,7 +101,7 @@ class KasirController extends ChangeNotifier {
           _keranjang[index]['qty'] *
           (_keranjang[index]['hpp_per_unit'] as double? ?? 0.0);
     } else {
-      // Belum ada — tambah baru
+      // Not exists yet — tambah baru
       double hppPerUnit = 0.0;
       if (productType == 'physical') {
         // Preview HPP: ambil purchase_price dari batch FIFO terlama
@@ -108,12 +111,17 @@ class KasirController extends ChangeNotifier {
       _keranjang.add({
         'product_id': productId,
         'product_name': productName,
-        'product_type': productType,
+        'product_type': productType, // Tetap ikuti key bawaan database Anda
         'sell_price': sellPrice,
         'hpp_per_unit': hppPerUnit,
-        'qty': 1.0,
-        'subtotal': sellPrice,
-        'total_hpp': hppPerUnit,
+        'qty':
+            pilihanQty, // 💡 KUNCI 3: Gunakan pilihanQty langsung, jangan di-hardcode 1.0
+        'subtotal':
+            sellPrice *
+            pilihanQty, // 💡 KUNCI 4: Hitung subtotal awal (harga * qty)
+        'total_hpp':
+            hppPerUnit *
+            pilihanQty, // 💡 KUNCI 5: Hitung total HPP awal (hpp * qty)
       });
     }
     notifyListeners();
@@ -141,10 +149,41 @@ class KasirController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hapus satu item dari keranjang
+  // Fungsi baru untuk mengurangi Qty satu per satu
+  void kurangiQtyItemDariKeranjang(int index) {
+    if (index >= 0 && index < _keranjang.length) {
+      // Mengubah ke double karena tipe data master 'qty' di keranjangmu menggunakan desimal (double)
+      double currentQty = (_keranjang[index]['qty'] as num).toDouble();
+
+      if (currentQty > 1.0) {
+        double newQty = currentQty - 1.0;
+        double sellPrice = (_keranjang[index]['sell_price'] as num).toDouble();
+        double hppPerUnit = (_keranjang[index]['hpp_per_unit'] as num)
+            .toDouble();
+
+        // 💡 KUNCI SINKRONISASI: Kurangi qty SEKALIGUS hitung ulang subtotal & hpp baris produk ini
+        _keranjang[index] = {
+          ..._keranjang[index],
+          'qty': newQty,
+          'subtotal': newQty * sellPrice,
+          'total_hpp': newQty * hppPerUnit,
+        };
+      } else {
+        // Jika sisa 1 item, maka eksekusi hapus total dari keranjang belanja
+        _keranjang.removeAt(index);
+      }
+
+      // Beritahu UI (StickyCheckoutBar & Katalog) untuk menggambar ulang angka baru yang akurat
+      notifyListeners();
+    }
+  }
+
+  // Fungsi hapus total (bisa tetap dipertahankan untuk tombol hapus/laci sampah)
   void hapusItemDariKeranjang(int index) {
-    _keranjang.removeAt(index);
-    notifyListeners();
+    if (index >= 0 && index < _keranjang.length) {
+      _keranjang.removeAt(index);
+      notifyListeners();
+    }
   }
 
   /// Reset seluruh keranjang (batalkan transaksi atau mulai baru)
@@ -182,6 +221,25 @@ class KasirController extends ChangeNotifier {
         _uangDiterimaInput += key;
       }
     }
+    notifyListeners();
+  }
+
+  void tambahPecahanUang(int nominalPecahan) {
+    // 1. Ambil nilai double dari uang saat ini (menggunakan getter yang sudah kamu buat)
+    double uangSekarang = uangDiterimaDouble;
+
+    // 2. Jumlahkan secara matematika
+    double uangBaru = uangSekarang + nominalPecahan;
+
+    // 3. Masukkan hasil akhirnya ke variabel input utama tanpa desimal
+    _uangDiterimaInput = uangBaru.toStringAsFixed(0);
+
+    // 4. Suruh UI menggambar ulang angka baru
+    notifyListeners();
+  }
+
+  void clearInputUang() {
+    _uangDiterimaInput = "0";
     notifyListeners();
   }
 

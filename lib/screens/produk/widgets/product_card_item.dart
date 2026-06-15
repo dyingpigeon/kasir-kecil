@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/widgets/card.dart';
-
+import 'package:kasir_kecil/widgets/card.dart'; // 💡 Pastikan path ke BaseProductCard baru benar
 import 'dart:math' as math;
 
 class ProductCardItem extends StatelessWidget {
@@ -12,7 +11,7 @@ class ProductCardItem extends StatelessWidget {
   final String price;
   final IconData iconData;
   final Color iconColor;
-  final double fifoRatio; // 💡 DIUBAH: Menampung nilai desimal tunggal rasio batch teratas dari DB
+  final double fifoRatio;
   final VoidCallback? onCardTap;
 
   const ProductCardItem({
@@ -25,7 +24,7 @@ class ProductCardItem extends StatelessWidget {
     required this.price,
     required this.iconData,
     required this.iconColor,
-    required this.fifoRatio, // 💡 Diwajibkan di konstruktor
+    required this.fifoRatio,
     required this.onCardTap,
   });
 
@@ -34,7 +33,7 @@ class ProductCardItem extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     // ==========================================
-    // LOGIKA WARNA STOK DINAMIS (KONSISTEN)
+    // LOGIKA WARNA STOK DINAMIS
     // ==========================================
     Color stockColor;
     if (stock <= 0) {
@@ -47,18 +46,38 @@ class ProductCardItem extends StatelessWidget {
 
     // 🔴 RETURNING BASE TEMPLATE DENGAN SLOT COMPOSITION
     return BaseProductCard(
-      name: name,
-      barcode: barcode,
-      unit: unit,
-      price: price,
-      iconData: iconData,
-      iconColor: iconColor,
-      onTap: onCardTap ?? () {},
-      showAddButton: false, // 🔴 Sesuai UX: Menu stok tidak butuh tombol +
-      showChevron: true,
-      stockInfo: null, // 🔴 Sesuai gambar: Info stok ditaruh di dalam barisan progress bar bawah
+      title: name,
+      subtitle: barcode,
+      leadingIcon: iconData,
+      leadingIconColor: iconColor,
+      onTap: onCardTap,
       
-      // 🔴 REKAYASA FOOTER SECARA DINAMIS DI SINI
+      // 💡 Trailing diisi dengan Teks Harga dan Ikon Panah (Chevron)
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                price,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right,
+            color: colorScheme.onSurface.withOpacity(0.5),
+          ),
+        ],
+      ),
+
+      // 🔴 REKAYASA FOOTER SECARA DINAMIS DI SINI (Grafik Bar FIFO)
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -85,13 +104,13 @@ class ProductCardItem extends StatelessWidget {
           ),
           const SizedBox(height: 6),
 
-          // 💡 SEKARANG PROGRESS BAR 100% AKURAT SECARA FISIK BERDASARKAN FIFO
+          // 💡 PROGRESS BAR 100% AKURAT SECARA FISIK BERDASARKAN FIFO
           Row(
             children: List.generate(math.max(1, activeBatches), (index) {
               double segmentFill = 0.0;
 
               if (stock > 0) {
-                // 💡 Logika FIFO: Hanya bar pertama (indeks 0) yang rasionya berkurang mundur.
+                // Logika FIFO: Hanya bar pertama (indeks 0) yang rasionya berkurang mundur.
                 // Bar antrean di belakangnya (indeks > 0) statusnya masih utuh penuh (1.0).
                 segmentFill = (index == 0) ? fifoRatio : 1.0;
               }
@@ -103,12 +122,12 @@ class ProductCardItem extends StatelessWidget {
                     right: index == math.max(1, activeBatches) - 1 ? 0 : 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white10, // Background area bar kosong (abu-abu gelap)
+                    color: Colors.white10, // Background area bar kosong
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
-                    widthFactor: segmentFill, // 💡 Mengkerut secara real-time mengikuti database!
+                    widthFactor: segmentFill, // Mengkerut secara real-time mengikuti database
                     child: Container(
                       decoration: BoxDecoration(
                         color: stockColor,

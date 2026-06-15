@@ -10,7 +10,7 @@ class DailyLaporanView extends StatelessWidget {
   final List<Map<String, dynamic>> transactions;
 
   const DailyLaporanView({
-    super.key, 
+    super.key,
     required this.dateLabel,
     required this.ringkasan,
     required this.transactions,
@@ -18,7 +18,8 @@ class DailyLaporanView extends StatelessWidget {
 
   // Helper Format Rupiah Internal
   String _fmt(double angka) {
-    if (angka >= 1000000) return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
+    if (angka >= 1000000)
+      return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
     if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
     return 'Rp ${angka.toStringAsFixed(0)}';
   }
@@ -45,9 +46,9 @@ class DailyLaporanView extends StatelessWidget {
           child: Text(
             dateLabel, // 💡 Menampilkan tanggal riil!
             style: TextStyle(
-              fontSize: 14, 
+              fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface, 
+              color: colorScheme.onSurface,
             ),
           ),
         ),
@@ -59,7 +60,7 @@ class DailyLaporanView extends StatelessWidget {
                 title: "Omzet",
                 value: _fmt(omzet),
                 subtitle: "Riil hari ini",
-                subtitleColor: colorScheme.primary, 
+                subtitleColor: colorScheme.primary,
               ),
             ),
             const SizedBox(width: 12),
@@ -92,7 +93,7 @@ class DailyLaporanView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        
+
         // 💡 Memasukkan data riil ke kartu rincian keuangan
         FinancialDetailsCard(
           omzet: _fmt(omzet),
@@ -101,27 +102,57 @@ class DailyLaporanView extends StatelessWidget {
           beban: _fmt(bebanRugi),
           labaBersih: _fmt(labaBersih),
         ),
-        
+
         const SizedBox(height: 16),
         const LaporanActionButtons(showAudit: true),
+
+        // ... (kodingan di atas tetap sama)
         const SizedBox(height: 24),
-        Text(
-          "TRANSAKSI",
-          style: TextStyle(
-            color: colorScheme.onSurfaceVariant, 
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-          ),
+
+        // 💡 BAGIAN INI YANG DIUBAH
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              "TRANSAKSI TERBARU",
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                // Aksi navigasi ke halaman Riwayat Lengkap
+                print("Navigasi ke Semua Transaksi");
+                // Navigator.push(context, MaterialPageRoute(builder: (_) => SemuaTransaksiScreen()));
+              },
+              icon: const Icon(Icons.chevron_right, size: 18),
+              label: const Text("Lihat Semua"),
+              style: TextButton.styleFrom(
+                visualDensity:
+                    VisualDensity.compact, // Agar tidak terlalu makan tempat
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+
+        const SizedBox(height: 8), // Sedikit diperkecil karena tadi ada row
         if (transactions.isEmpty)
           Center(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
-              child: Text("Belum ada transaksi.", style: TextStyle(color: colorScheme.onSurfaceVariant)),
-            )
+              child: Text(
+                "Belum ada transaksi.",
+                style: TextStyle(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
           ),
-        ...transactions.map((trx) => TransactionCard(trx: trx)),
+
+        // Menampilkan 5 transaksi terakhir saja agar tidak terlalu panjang
+        ...transactions.take(5).map((trx) => TransactionCard(trx: trx)),
+
+        // ... (selanjutnya tetap sama)
       ],
     );
   }

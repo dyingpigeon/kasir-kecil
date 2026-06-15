@@ -292,8 +292,14 @@ class LaporanController extends ChangeNotifier {
   /// Ringkasan keuangan periode: omzet, hpp, laba kotor, beban, laba bersih
   Future<void> _loadRingkasan() async {
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     // Jika periode sudah tutup buku, ambil dari daily_closings
     if (_isPeriodClosed && _closingData != null) {
@@ -363,8 +369,14 @@ class LaporanController extends ChangeNotifier {
   /// Data grafik — per jam (harian), per hari (bulanan), per bulan (tahunan)
   Future<void> _loadChartData() async {
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     String groupBy;
     String labelFormat;
@@ -407,8 +419,14 @@ class LaporanController extends ChangeNotifier {
     }
 
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     final raw = await db.rawQuery(
       '''
@@ -438,8 +456,14 @@ class LaporanController extends ChangeNotifier {
   /// Top produk terlaris di periode aktif
   Future<void> _loadTopProduk() async {
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     _topProdukList = await db.rawQuery(
       '''
@@ -495,8 +519,14 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
 
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     String whereClause = 'created_at >= ? AND created_at <= ?';
     List<dynamic> args = [dari, sampai];
@@ -582,8 +612,14 @@ class LaporanController extends ChangeNotifier {
   /// Return map berisi status tiap checklist item
   Future<Map<String, dynamic>> preCekTutupBuku() async {
     final db = await DatabaseHelperNew.instance.database;
-    final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-    final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+    final dari = _activePeriod.dari
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    final sampai = _activePeriod.sampai
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
 
     // Cek apakah ada transaksi pending (tidak ada di skema kita, semua langsung completed)
     // Cek audit fisik terakhir di periode ini
@@ -620,8 +656,14 @@ class LaporanController extends ChangeNotifier {
       final stokSnapshot = await _buildStokSnapshot();
 
       // Kalkulasi ulang semua angka untuk memastikan akurasi
-      final dari = _activePeriod.dari.toIso8601String().replaceAll('T', ' ').substring(0, 19);
-      final sampai = _activePeriod.sampai.toIso8601String().replaceAll('T', ' ').substring(0, 19);
+      final dari = _activePeriod.dari
+          .toIso8601String()
+          .replaceAll('T', ' ')
+          .substring(0, 19);
+      final sampai = _activePeriod.sampai
+          .toIso8601String()
+          .replaceAll('T', ' ')
+          .substring(0, 19);
 
       final txData = await db.rawQuery(
         '''

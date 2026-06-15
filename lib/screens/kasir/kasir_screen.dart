@@ -12,6 +12,7 @@ import 'widgets/keranjang_section.dart';
 import 'widgets/sticky_checkout_bar.dart';
 import 'widgets/testing_db_panel.dart';
 import 'widgets/product_card_item.dart';
+import 'widgets/product_card_grid.dart';
 import 'package:kasir_kecil/screens/produk/widgets/category_tabs_section.dart';
 import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart';
 
@@ -30,6 +31,19 @@ class _KasirScreenState extends State<KasirScreen> {
   // 2. STATE MANAGEMENT TAMPILAN
   bool _showTestingDB = false;
   bool _isKameraAktif = false;
+
+  // Untuk Category Tab
+  String _kategoriAktif = "Semua";
+
+  // 💡 Siapkan list filter gabungan di tingkat screen (Termasuk tab "Terpilih" hasil inovasi kita sebelumnya!)
+  final List<String> _daftarFilterKategori = [
+    "Semua",
+    "Terpilih", // ➔ Alternatif A masuk ke sini sebagai kesatuan yang estetik!
+    "Stok Rendah",
+    "Jasa",
+    "Benda",
+    "Kebutuhan",
+  ];
 
   @override
   void initState() {
@@ -114,19 +128,35 @@ class _KasirScreenState extends State<KasirScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                // 🔴 BUNGKUS DENGAN ListenableBuilder DI SINI
                 child: ListenableBuilder(
-                  listenable: _kasirController, // Dengarkan perubahan keranjang
+                  listenable: _kasirController,
                   builder: (context, child) {
                     return KeranjangSection(
                       keranjang: _kasirController.keranjang,
+
+                      // FUNGSI HAPUS TOTAL
                       onHapusItem: (index) {
                         _kasirController.hapusItemDariKeranjang(index);
-
-                        // Opsional: Tutup laci otomatis jika keranjang jadi kosong
-                        if (_kasirController.keranjang.isEmpty) {
+                        if (_kasirController.keranjang.isEmpty)
                           Navigator.pop(context);
-                        }
+                      },
+
+                      // 💡 JEMBATAN INTERAKSI UTAMA YANG BARU:
+                      onUpdateQty: (index, qtyBaru) {
+                        _kasirController.updateQtyItem(index, qtyBaru);
+                        // Jika qty diubah jadi 0 dari dalam laci, otomatis laci menutup kalau keranjang habis
+                        if (_kasirController.keranjang.isEmpty)
+                          Navigator.pop(context);
+                      },
+
+                      // Placeholder pendukung parameter wajib (bisa dikosongkan karena sudah dihandle updateQty)
+                      onAddAction: () {},
+                      onKurangAction: () {},
+
+                      // 💡 TOMBOL LANGSUNG BAYAR: Tutup laci dulu baru picu navigasi halaman pembayaran
+                      onBayarTap: () {
+                        Navigator.pop(context); // Tutup bottom sheet
+                        _navigasiKePembayaran(); // Lompat ke PembayaranScreen
                       },
                     );
                   },
@@ -216,13 +246,41 @@ class _KasirScreenState extends State<KasirScreen> {
   // =======================================================================
   // ZONA KATALOG & SCAN (PRODUCT MODE) - 🔴 VERSI SCROLL SEJAJAR
   // =======================================================================
+  // =======================================================================
+  // ZONA KATALOG PRODUK - FULLY COEXISTING & SYNCHRONIZED VERSION
+  // =======================================================================
   Widget _buildKatalogProduk(ColorScheme colorScheme) {
-    final listProduk = _produkController.filteredKatalog;
+    // 1. Ambil data katalog awal hasil filter pencarian keyword dari controller produk
+    var listProduk = _produkController.filteredKatalog;
+
+    // 2. Saring data list lokal berdasarkan Tab Kategori yang sedang aktif di layar kasir saat ini
+    if (_kategoriAktif == "Terpilih") {
+      listProduk = listProduk.where((item) {
+        return _kasirController.keranjang.any(
+          (cartItem) => cartItem['product_id'] == item['id'],
+        );
+      }).toList();
+    } else if (_kategoriAktif == "Stok Rendah") {
+      listProduk = listProduk
+          .where(
+            (item) =>
+                item['type'] != 'service' && (item['stock_qty'] ?? 0) <= 5,
+          )
+          .toList();
+    } else if (_kategoriAktif == "Jasa") {
+      listProduk = listProduk
+          .where((item) => item['type'] == 'service')
+          .toList();
+    } else if (_kategoriAktif == "Benda") {
+      listProduk = listProduk
+          .where((item) => item['type'] == 'physical')
+          .toList();
+    }
 
     return CustomScrollView(
       slivers: [
         // ==========================================
-        // 1. SEARCH BAR & KAMERA TOGGLE (Sekarang ikut ter-scroll)
+        // A. SEARCH BAR & KAMERA TOGGLE ACTION SECTION
         // ==========================================
         SliverToBoxAdapter(
           child: Padding(
@@ -232,42 +290,29 @@ class _KasirScreenState extends State<KasirScreen> {
             ),
             child: Row(
               children: [
-                // ==========================================
-                // TEXTFIELD (DIBUAT SANGAT RAMPING & PENDEK)
-                // ==========================================
                 Expanded(
-                  // 💡 WAJIB TETAP EXPANDED AGAR TIDAK ERROR UNBOUNDED WIDTH
                   child: TextField(
                     onChanged: (value) =>
                         _produkController.updateSearchKeyword(value),
-                    style: const TextStyle(
-                      fontSize: 14,
-                    ), // 💡 Ukuran font dikecilkan
+                    style: const TextStyle(fontSize: 14),
                     decoration: InputDecoration(
                       hintText: "Cari nama atau barcode...",
                       hintStyle: const TextStyle(fontSize: 14),
                       filled: true,
                       fillColor: colorScheme.surface,
-                      isDense: true, // 💡 WAJIB TRUE untuk merampingkan
-                      // Ikon kaca pembesar
+                      isDense: true,
                       prefixIcon: Icon(
                         Icons.search,
-                        size: 16, // Ukuran ikon disesuaikan
+                        size: 16,
                         color: colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 36, // Jarak ikon agar tidak terlalu lebar
-                        minHeight: 0,
-                      ),
-
-                      // 💡 KUNCI RAMPING: Padding vertikal diset SANGAT KECIL (misal: 6 atau 8)
+                      prefixIconConstraints: const BoxConstraints(minWidth: 36),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 10,
                       ),
-
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8), // Agak kotak
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
                           color: colorScheme.outline.withOpacity(0.3),
                         ),
@@ -281,16 +326,10 @@ class _KasirScreenState extends State<KasirScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
-                // ==========================================
-                // TOMBOL KAMERA (DIKECILKAN MENGIKUTI TEXTFIELD)
-                // ==========================================
                 Container(
-                  height:
-                      32, // 💡 Tinggi dikurangi (dari 38 jadi 32) agar pas dengan padding vertikal TextField: 8
-                  width: 36, // Lebar juga dikurangi
+                  height: 32,
+                  width: 36,
                   decoration: BoxDecoration(
                     color: _isKameraAktif
                         ? colorScheme.primary
@@ -306,7 +345,7 @@ class _KasirScreenState extends State<KasirScreen> {
                         setState(() => _isKameraAktif = !_isKameraAktif),
                     icon: Icon(
                       Icons.photo_camera,
-                      size: 16, // Ikon kamera disamakan dengan ikon search
+                      size: 16,
                       color: _isKameraAktif
                           ? colorScheme.onPrimary
                           : colorScheme.onSurface,
@@ -319,7 +358,7 @@ class _KasirScreenState extends State<KasirScreen> {
         ),
 
         // ==========================================
-        // 2. KAMERA VIEW (Ikut ter-scroll)
+        // B. SCANNER VIEW CONTROLLER REGION
         // ==========================================
         SliverToBoxAdapter(
           child: AnimatedContainer(
@@ -346,17 +385,25 @@ class _KasirScreenState extends State<KasirScreen> {
         ),
 
         // ==========================================
-        // 3. CATEGORY TABS (Ikut ter-scroll)
+        // C. DINAMIS CATEGORY HORIZONTAL TABS
         // ==========================================
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.only(left: 16.0, bottom: 8.0, top: 4.0),
-            child: CategoryTabsSection(),
+            padding: const EdgeInsets.only(left: 16.0, bottom: 8.0, top: 4.0),
+            child: CategoryTabsSection(
+              categories: _daftarFilterKategori,
+              selectedCategory: _kategoriAktif,
+              onTabSelected: (kategoriBaru) {
+                setState(() {
+                  _kategoriAktif = kategoriBaru;
+                });
+              },
+            ),
           ),
         ),
 
         // ==========================================
-        // 4. DAFTAR PRODUK (Tetap efisien / Lazy Load)
+        // D. RENDER UTAMA: LIST DATA KATALOG PRODUK VIA LAZY SLIVER
         // ==========================================
         if (_produkController.isLoading)
           const SliverFillRemaining(
@@ -378,26 +425,130 @@ class _KasirScreenState extends State<KasirScreen> {
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';
+                final int productId = item['id'];
+                final String unitStr = item['unit'] ?? "pcs";
 
-                return ProductCardItem(
-                  name: item['name'] ?? "Unknown",
-                  barcode: item['barcode'] ?? "-",
-                  unit: item['unit'] ?? "",
-                  stock: isJasa ? 999 : (item['stock_qty'] ?? 0).toInt(),
-                  price: "Rp ${item['sell_price']}",
-                  iconData: isJasa
-                      ? Icons.design_services
-                      : Icons.inventory_2_outlined,
-                  iconColor: colorScheme.primary,
-                  onAddTap: () {
-                    _kasirController.tambahProdukKeKeranjang(
-                      productId: item['id'],
-                      productName: item['name'],
-                      productType: item['type'],
-                      sellPrice: (item['sell_price'] as num).toDouble(),
-                    );
-                  },
-                  
+                // SINKRONISASI INDEX DATA MEMORI KERANJANG KASIR
+                int currentCartQty = 0;
+                int indexDiKeranjang = -1;
+
+                for (int i = 0; i < _kasirController.keranjang.length; i++) {
+                  if (_kasirController.keranjang[i]['product_id'] ==
+                      productId) {
+                    currentCartQty =
+                        (_kasirController.keranjang[i]['qty'] as num).toInt();
+                    indexDiKeranjang = i;
+                    break;
+                  }
+                }
+
+                final bool isSelected = currentCartQty > 0;
+                final int calculatedStock = isJasa
+                    ? 999
+                    : (item['stock_qty'] ?? 0).toInt();
+
+                // Aturan mengabu-abu: Stok 0 di gudang DAN tidak sedang nangkring di isi keranjang belanja saat ini
+                final bool isStokHabis =
+                    calculatedStock <= 0 && currentCartQty == 0;
+
+                return Opacity(
+                  opacity: isStokHabis ? 0.45 : 1.0,
+                  child: Theme(
+                    data: Theme.of(context).copyWith(
+                      colorScheme: Theme.of(context).colorScheme.copyWith(
+                        surface: isSelected
+                            ? colorScheme.primaryContainer.withOpacity(0.3)
+                            : colorScheme.surface,
+                        outline: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.outline,
+                      ),
+                    ),
+                    child: ProductCardItem(
+                      name: item['name'] ?? "Unknown",
+                      barcode: item['barcode'] ?? "-",
+                      unit: unitStr,
+                      stock: calculatedStock,
+                      price: "Rp ${item['sell_price']}",
+                      iconData: isJasa
+                          ? Icons.design_services
+                          : Icons.inventory_2_outlined,
+                      iconColor: isStokHabis
+                          ? colorScheme.onSurfaceVariant.withOpacity(0.4)
+                          : (isSelected
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant),
+                      cartQty: currentCartQty,
+
+                      // LOGIKA SELEKSI INTERAKSI: TOMBOL TAMBAH (+)
+                      onAddTap: calculatedStock <= 0
+                          ? () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("Stok produk telah habis!"),
+                                ),
+                              );
+                            }
+                          : () {
+                              _kasirController.tambahProdukKeKeranjang(
+                                productId: productId,
+                                productName: item['name'],
+                                productType: item['type'],
+                                sellPrice: (item['sell_price'] as num)
+                                    .toDouble(),
+                              );
+                            },
+
+                      // LOGIKA SELEKSI INTERAKSI: TOMBOL KURANG (-)
+                      onRemoveTap: () {
+                        if (currentCartQty > 0 && indexDiKeranjang != -1) {
+                          _kasirController.kurangiQtyItemDariKeranjang(
+                            indexDiKeranjang,
+                          );
+                        }
+                      },
+
+                      // LOGIKA SELEKSI INTERAKSI: INPUT DIALOG ANGKA MANUAL (SET QTY)
+                      onQtyTap: (int angkaBaruDariDialog) async {
+                        // 1. Proteksi batas pengetokan angka di luar kapasitas stok gudang riil
+                        if (!isJasa && angkaBaruDariDialog > calculatedStock) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                "Stok maksimal hanya tersedia $calculatedStock $unitStr.",
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
+                        // 2. Kondisi A: Barang sudah nangkring di keranjang kasir
+                        if (indexDiKeranjang != -1) {
+                          _kasirController.updateQtyItem(
+                            indexDiKeranjang,
+                            angkaBaruDariDialog.toDouble(),
+                          );
+                        }
+                        // 3. Kondisi B: Barang kosong (0) lalu langsung diketik angka via dialog manual
+                        else if (angkaBaruDariDialog > 0) {
+                          _kasirController.tambahProdukKeKeranjang(
+                            productId: productId,
+                            productName: item['name'],
+                            productType: item['type'],
+                            sellPrice: (item['sell_price'] as num).toDouble(),
+                          );
+
+                          int indexTerakhir =
+                              _kasirController.keranjang.length - 1;
+
+                          _kasirController.updateQtyItem(
+                            indexTerakhir,
+                            angkaBaruDariDialog.toDouble(),
+                          );
+                        }
+                      },
+                    ),
+                  ),
                 );
               },
             ),

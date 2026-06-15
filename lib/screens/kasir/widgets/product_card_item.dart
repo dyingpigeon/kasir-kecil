@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/widgets/card.dart';
+import 'package:kasir_kecil/widgets/card.dart'; // Impor base card bawaan proyek Anda
 
-class ProductCardItem extends StatelessWidget {
+class ProductCardItem extends StatefulWidget {
   final String name;
   final String barcode;
   final String unit;
@@ -9,7 +9,10 @@ class ProductCardItem extends StatelessWidget {
   final String price;
   final IconData iconData;
   final Color iconColor;
+  final int cartQty;
   final VoidCallback onAddTap;
+  final VoidCallback onRemoveTap;
+  final ValueChanged<int> onQtyTap;
 
   const ProductCardItem({
     super.key,
@@ -20,143 +23,201 @@ class ProductCardItem extends StatelessWidget {
     required this.price,
     required this.iconData,
     required this.iconColor,
+    required this.cartQty,
     required this.onAddTap,
+    required this.onRemoveTap,
+    required this.onQtyTap,
   });
 
   @override
-  // Widget build(BuildContext context) {
-  //   final colorScheme = Theme.of(context).colorScheme;
-  //   final isOutOfStock = stock <= 0;
-  //   return Container(
-  //     padding: const EdgeInsets.all(12),
-  //     decoration: BoxDecoration(
-  //       color: colorScheme.surface,
-  //       borderRadius: BorderRadius.circular(16),
-  //       border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
-  //     ),
-  //     child: Row(
-  //       children: [
-  //         // 1. Ikon / Gambar Produk
-  //         Container(
-  //           width: 50,
-  //           height: 50,
-  //           decoration: BoxDecoration(
-  //             color: iconColor.withOpacity(
-  //               0.2,
-  //             ), // Background transparan dari warna ikon
-  //             borderRadius: BorderRadius.circular(12),
-  //           ),
-  //           child: Icon(iconData, color: iconColor, size: 28),
-  //         ),
-  //         const SizedBox(width: 16),
-  //         // 2. Info Produk (Tengah)
-  //         Expanded(
-  //           child: Column(
-  //             crossAxisAlignment: CrossAxisAlignment.start,
-  //             children: [
-  //               Text(
-  //                 name,
-  //                 style: TextStyle(
-  //                   color: colorScheme.onSurface,
-  //                   fontSize: 16,
-  //                   fontWeight: FontWeight.bold,
-  //                 ),
-  //               ),
-  //               const SizedBox(height: 4),
-  //               // Baris Barcode, Satuan, dan Badge Stok
-  //               Wrap(
-  //                 crossAxisAlignment: WrapCrossAlignment.center,
-  //                 spacing: 6,
-  //                 children: [
-  //                   Text(
-  //                     "$barcode · $unit",
-  //                     style: TextStyle(
-  //                       color: colorScheme.onSurfaceVariant,
-  //                       fontSize: 12,
-  //                     ),
-  //                   ),
-  //                   // Kapsul Stok
-  //                   Container(
-  //                     padding: const EdgeInsets.symmetric(
-  //                       horizontal: 6,
-  //                       vertical: 2,
-  //                     ),
-  //                     decoration: BoxDecoration(
-  //                       color: isOutOfStock
-  //                           ? colorScheme.error.withOpacity(0.1)
-  //                           : Colors.green.withOpacity(
-  //                               0.1,
-  //                             ), // Hijau aman statis
-  //                       borderRadius: BorderRadius.circular(8),
-  //                       border: Border.all(
-  //                         color: isOutOfStock
-  //                             ? colorScheme.error
-  //                             : Colors.green,
-  //                       ),
-  //                     ),
-  //                     child: Text(
-  //                       "$stock $unit",
-  //                       style: TextStyle(
-  //                         color: isOutOfStock
-  //                             ? colorScheme.error
-  //                             : Colors.green,
-  //                         fontSize: 10,
-  //                         fontWeight: FontWeight.bold,
-  //                       ),
-  //                     ),
-  //                   ),
-  //                 ],
-  //               ),
-  //             ],
-  //           ),
-  //         ),
-  //         // 3. Harga dan Tombol Tambah (Kanan)
-  //         Column(
-  //           crossAxisAlignment: CrossAxisAlignment.end,
-  //           children: [
-  //             Text(
-  //               price,
-  //               style: TextStyle(
-  //                 color: colorScheme.onSurface,
-  //                 fontSize: 16,
-  //                 fontWeight: FontWeight.bold,
-  //               ),
-  //             ),
-  //             const SizedBox(height: 8),
-  //             InkWell(
-  //               onTap: onAddTap,
-  //               borderRadius: BorderRadius.circular(8),
-  //               child: Container(
-  //                 padding: const EdgeInsets.all(4),
-  //                 decoration: BoxDecoration(
-  //                   color: colorScheme.surfaceVariant,
-  //                   borderRadius: BorderRadius.circular(8),
-  //                 ),
-  //                 child: Icon(
-  //                   Icons.add,
-  //                   color: colorScheme.onSurfaceVariant,
-  //                   size: 20,
-  //                 ),
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
+  State<ProductCardItem> createState() => _ProductCardItemState();
+}
+
+class _ProductCardItemState extends State<ProductCardItem> {
+  late TextEditingController _qtyController;
+
+  // Flag untuk mencegah loop: saat user sedang mengetik, jangan override dari luar
+  bool _isUserEditing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _qtyController = TextEditingController(
+      text: widget.cartQty > 0 ? '${widget.cartQty}' : '0',
+    );
+  }
+
+  @override
+  void didUpdateWidget(ProductCardItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Sinkronkan teks hanya jika:
+    // 1. Nilai cartQty berubah dari luar (misal: tombol + atau -)
+    // 2. User TIDAK sedang aktif mengetik di field ini
+    if (oldWidget.cartQty != widget.cartQty && !_isUserEditing) {
+      final newText = widget.cartQty > 0 ? '${widget.cartQty}' : '0';
+      if (_qtyController.text != newText) {
+        _qtyController.text = newText;
+        // Tempatkan kursor di akhir teks
+        _qtyController.selection = TextSelection.collapsed(
+          offset: newText.length,
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _qtyController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool hasQty = widget.cartQty > 0;
+
     return BaseProductCard(
-      name: name,
-      barcode: barcode,
-      unit: unit,
-      price: price,
-      iconData: iconData,
-      iconColor: iconColor,
-      onTap: onAddTap,
-      stockInfo: stock,
-      showAddButton: true,
-      footer: null, // Kosongkan footer
+      title: widget.name,
+      subtitle: "Stok: ${widget.price} · ${widget.stock} · ${widget.unit}",
+      leadingIcon: widget.iconData,
+      leadingIconColor: widget.iconColor,
+      onTap: widget.onAddTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                // 1. Tombol Minus (-)
+                InkWell(
+                  onTap: () {
+                    // Pastikan flag editing dimatikan saat user tekan tombol fisik
+                    _isUserEditing = false;
+                    widget.onRemoveTap();
+                  },
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Icon(
+                      Icons.remove,
+                      size: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+
+                // 2. Kotak Tengah — TextField Inline dengan controller persisten
+                Container(
+                  constraints: const BoxConstraints(minWidth: 32),
+                  width: 36,
+                  height: 28,
+                  alignment: Alignment.center,
+                  child: TextField(
+                    controller: _qtyController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    cursorColor: colorScheme.primary,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: hasQty
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
+                    ),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      isDense: true,
+                    ),
+                    onTap: () {
+                      // Saat field diketuk, pilih semua teks supaya mudah dihapus & diketik ulang
+                      _qtyController.selection = TextSelection(
+                        baseOffset: 0,
+                        extentOffset: _qtyController.text.length,
+                      );
+                    },
+                    onChanged: (value) {
+                      // Tandai bahwa user sedang aktif mengetik
+                      // agar didUpdateWidget tidak menimpa input
+                      _isUserEditing = true;
+
+                      if (value.isEmpty) {
+                        // Field dikosongkan — emit 0 tapi jangan langsung hapus dari keranjang
+                        // biarkan user selesai mengetik angka berikutnya
+                        return;
+                      }
+
+                      final int? angkaBaru = int.tryParse(value);
+                      if (angkaBaru != null) {
+                        widget.onQtyTap(angkaBaru);
+                      }
+                    },
+                    onEditingComplete: () {
+                      // User selesai mengetik (tekan enter / tutup keyboard)
+                      _isUserEditing = false;
+
+                      final String currentText = _qtyController.text;
+                      if (currentText.isEmpty || currentText == '0') {
+                        // Jika dikosongkan lalu selesai — emit 0 untuk hapus dari keranjang
+                        widget.onQtyTap(0);
+                        _qtyController.text = '0';
+                      }
+
+                      FocusScope.of(context).unfocus();
+                    },
+                    onTapOutside: (_) {
+                      // User tap di luar field — anggap selesai mengetik
+                      _isUserEditing = false;
+
+                      final String currentText = _qtyController.text;
+                      if (currentText.isEmpty || currentText == '0') {
+                        widget.onQtyTap(0);
+                        _qtyController.text = '0';
+                      }
+
+                      FocusScope.of(context).unfocus();
+                    },
+                  ),
+                ),
+
+                // 3. Tombol Plus (+)
+                InkWell(
+                  onTap: () {
+                    // Pastikan flag editing dimatikan saat user tekan tombol fisik
+                    _isUserEditing = false;
+                    widget.onAddTap();
+                  },
+                  borderRadius: const BorderRadius.horizontal(
+                    right: Radius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Icon(
+                      Icons.add,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

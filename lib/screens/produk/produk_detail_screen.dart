@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
 // 💡 PASTIKAN IMPORT CONTROLLER ANDA SUDAH BENAR DI SINI:
-// import 'package:kasir_kecil/controllers/produk_controller.dart';
+import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'dart:math' as math;
 
 class ProdukDetailScreen extends StatefulWidget {
   final int productId;
-  final dynamic produkController; // Gunakan tipe ProdukController Anda di sini
+  final ProdukController controller;
 
   const ProdukDetailScreen({
     super.key,
     required this.productId,
-    required this.produkController,
+    required this.controller,
   });
 
   @override
@@ -28,7 +28,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     _tabController = TabController(length: 2, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.produkController.loadProductDetails(widget.productId);
+      widget.controller.loadProductDetails(widget.productId);
     });
   }
 
@@ -50,16 +50,16 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     final primaryColor = colorScheme.primary;
 
     return ListenableBuilder(
-      listenable: widget.produkController,
+      listenable: widget.controller,
       builder: (context, child) {
-        if (widget.produkController.isLoading) {
+        if (widget.controller.isLoading) {
           return Scaffold(
             backgroundColor: backgroundColor,
             body: Center(child: CircularProgressIndicator(color: primaryColor)),
           );
         }
 
-        final product = widget.produkController.selectedProduct;
+        final product = widget.controller.selectedProduct;
         if (product == null || product.isEmpty) {
           return Scaffold(
             backgroundColor: backgroundColor,
@@ -80,7 +80,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
         final bool isJasa = product['type'] == 'service';
 
         final List<Map<String, dynamic>> activeBatchesList =
-            widget.produkController.activeBatches;
+            widget.controller.activeBatches;
         final int totalStock = isJasa
             ? 999
             : activeBatchesList.fold<int>(
@@ -480,7 +480,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     ColorScheme colorScheme,
   ) {
     final List<Map<String, dynamic>> notesList =
-        widget.produkController.productNotes;
+        widget.controller.productNotes;
     final String productTypeLabel = product['type'] == 'service'
         ? "Jasa / Layanan"
         : "Produk fisik";

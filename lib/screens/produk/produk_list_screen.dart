@@ -253,7 +253,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(left: 16.0, bottom: 8.0, top: 4.0),
-            child: CategoryTabsSection(),
+            // child: CategoryTabsSection(),
           ),
         ),
 
@@ -280,6 +280,11 @@ class _ProdukListScreen extends State<ProdukListScreen> {
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';
+                final int calculatedStock = isJasa
+                    ? 999
+                    : (item['stock_qty'] ?? 0).toInt();
+                final bool isStokHabis =
+                    calculatedStock <= 0; // 💡 Indikator stok habis
 
                 return ProductCardItem(
                   name: item['name'] ?? "Unknown",
@@ -307,7 +312,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                         builder: (context) => ProdukDetailScreen(
                           productId:
                               item['id'], // Kirim ID int murni ke detail screen
-                          produkController:
+                          controller:
                               _produkController, // Oper instance controller kasir Anda
                         ),
                       ),
