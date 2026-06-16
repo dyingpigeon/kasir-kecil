@@ -494,7 +494,7 @@ class _KasirScreenState extends State<KasirScreen> {
                                 productId: productId,
                                 productName: item['name'],
                                 productType: item['type'],
-                                sellPrice: (item['sell_price'] as num)
+                                defaultSellPrice: (item['sell_price'] as num)
                                     .toDouble(),
                               );
                             },
@@ -535,7 +535,7 @@ class _KasirScreenState extends State<KasirScreen> {
                             productId: productId,
                             productName: item['name'],
                             productType: item['type'],
-                            sellPrice: (item['sell_price'] as num).toDouble(),
+                            defaultSellPrice: (item['sell_price'] as num).toDouble(),
                           );
 
                           int indexTerakhir =

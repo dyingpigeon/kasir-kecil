@@ -4,14 +4,10 @@ import 'package:kasir_kecil/screens/kasir/widgets/product_card_item.dart'; // Pa
 class KeranjangSection extends StatelessWidget {
   final List<Map<String, dynamic>> keranjang;
   final Function(int) onHapusItem;
-
-  // 💡 TAMBAHAN PARAMETER: Untuk mendukung interaksi langsung di dalam laci
   final Function(int index, double qty) onUpdateQty;
-  final VoidCallback
-  onAddAction; // Callback memicu penambahan item umum (+1) jika dibutuhkan
-  final VoidCallback
-  onKurangAction; // Callback memicu pengurangan item umum (-1)
-  final VoidCallback onBayarTap; // Tombol Bayar Langsung dari Laci
+  final VoidCallback onAddAction; 
+  final VoidCallback onKurangAction; 
+  final VoidCallback onBayarTap; 
 
   const KeranjangSection({
     super.key,
@@ -31,7 +27,7 @@ class KeranjangSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // =======================================================================
-        // 1. AREA DAFTAR ITEM (MENGGUNAKAN PRODUCT CARD ITEM)
+        // 1. AREA DAFTAR ITEM
         // =======================================================================
         Expanded(
           child: keranjang.isEmpty
@@ -48,41 +44,83 @@ class KeranjangSection extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
                   itemCount: keranjang.length,
                   separatorBuilder: (context, index) =>
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 8), // 💡 Jarak sedikit dilebarkan
                   itemBuilder: (context, index) {
                     final item = keranjang[index];
                     final int qtyInt = (item['qty'] as num).toInt();
                     final isJasa = item['product_type'] == 'service';
+                    
+                    // 🔴 AMBIL DATA RINCIAN HARGA DARI CONTROLLER
+                    final String? rincianHarga = item['rincian_harga'];
 
-                    // Di dalam keranjang, asumsi stok maksimal aman/sudah terhitung dari data master
-                    return ProductCardItem(
-                      name: item['product_name'] ?? "Unknown",
-                      barcode:
-                          "-", // Opsional jika ingin diisi data barcode asli
-                      unit: "",
-                      stock: isJasa
-                          ? 999
-                          : 99, // Sebagai placeholder pengaman di UI laci
-                      price:
-                          "Rp ${(item['sell_price'] as num).toStringAsFixed(0)}",
-                      iconData: isJasa
-                          ? Icons.design_services
-                          : Icons.inventory_2_outlined,
-                      iconColor: isJasa
-                          ? colorScheme.tertiary
-                          : colorScheme.primary,
-                      cartQty: qtyInt,
-
-                      // Hubungkan aksi langsung menggunakan index baris keranjang yang aktif
-                      onAddTap: () {
-                        onUpdateQty(index, (qtyInt + 1).toDouble());
-                      },
-                      onRemoveTap: () {
-                        onUpdateQty(index, (qtyInt - 1).toDouble());
-                      },
-                      onQtyTap: (int angkaBaru) {
-                        onUpdateQty(index, angkaBaru.toDouble());
-                      },
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ProductCardItem(
+                          name: item['product_name'] ?? "Unknown",
+                          barcode: "-", 
+                          unit: "",
+                          stock: isJasa ? 999 : 99, 
+                          price: "Rp ${(item['sell_price'] as num).toStringAsFixed(0)}",
+                          iconData: isJasa
+                              ? Icons.design_services
+                              : Icons.inventory_2_outlined,
+                          iconColor: isJasa
+                              ? colorScheme.tertiary
+                              : colorScheme.primary,
+                          cartQty: qtyInt,
+                          onAddTap: () {
+                            onUpdateQty(index, (qtyInt + 1).toDouble());
+                          },
+                          onRemoveTap: () {
+                            onUpdateQty(index, (qtyInt - 1).toDouble());
+                          },
+                          onQtyTap: (int angkaBaru) {
+                            onUpdateQty(index, angkaBaru.toDouble());
+                          },
+                        ),
+                        
+                        // 🔴 TAMPILKAN KOTAK INFO JIKA MENGGUNAKAN HARGA CAMPURAN
+                        if (rincianHarga != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10, 
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.orange.withOpacity(0.5),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline,
+                                    size: 14,
+                                    color: Colors.deepOrange[800],
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      "Harga Campur: $rincianHarga",
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.deepOrange[900],
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -91,7 +129,7 @@ class KeranjangSection extends StatelessWidget {
         const SizedBox(height: 16),
 
         // =======================================================================
-        // 2. TOMBOL INSTAN BAYAR LANGSUNG (LAYAKNYA STICKY CHECKOUT BAR)
+        // 2. TOMBOL INSTAN BAYAR LANGSUNG
         // =======================================================================
         if (keranjang.isNotEmpty)
           Padding(

@@ -61,49 +61,92 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                               itemBuilder: (context, idx) {
                                 final item = listKeranjang[idx];
                                 final int qtyInt = (item['qty'] as num).toInt();
-                                return Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                final String? rincianHarga =
+                                    item['rincian_harga'];
+
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item['product_name'] ?? "Unknown",
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: 14,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item['product_name'] ??
+                                                    "Unknown",
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w500,
+                                                  fontSize: 14,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                "$qtyInt x Rp ${(item['sell_price'] as num).toStringAsFixed(0)}",
+                                                style: TextStyle(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          Text(
-                                            "$qtyInt x Rp ${(item['sell_price'] as num).toStringAsFixed(0)}",
+                                        ),
+                                        Text(
+                                          "Rp ${(item['subtotal'] as num).toStringAsFixed(0)}",
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    // 🔴 Logic Rincian Harga Campur
+                                    if (rincianHarga != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 6.0,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange.withOpacity(
+                                              0.1,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.orange.withOpacity(
+                                                0.3,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            "Harga Campur: $rincianHarga",
                                             style: TextStyle(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                              fontSize: 12,
+                                              fontSize: 10,
+                                              color: Colors.deepOrange[800],
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      "Rp ${(item['subtotal'] as num).toStringAsFixed(0)}",
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
                                   ],
                                 );
                               },
                             ),
                     ),
                   ),
-
                   const SizedBox(height: 16),
 
                   // 2. ZONA PANEL NOTA TAGIHAN
@@ -116,7 +159,6 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -124,7 +166,6 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                             Text(
                               "Total Tagihan",
                               style: TextStyle(
-                                fontSize: 14,
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -139,57 +180,41 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                           ],
                         ),
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8.0),
+                          padding: EdgeInsets.symmetric(vertical: 8),
                           child: Divider(height: 1),
                         ),
-
-                        // BARIS UANG DITERIMA & TOMBOL RESET TRASH
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              "Uang Diterima:",
-                              style: TextStyle(fontSize: 14),
-                            ),
+                            const Text("Uang Diterima:"),
                             Row(
                               children: [
                                 Text(
                                   "Rp ${widget.controller.uangDiterimaStr}",
                                   style: const TextStyle(
-                                    fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                // 💡 DUMB ACTION: Panggil fungsi clear dari controller langsung
                                 IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
                                   onPressed: () =>
                                       widget.controller.clearInputUang(),
                                   icon: Icon(
                                     Icons.delete_sweep_outlined,
                                     color: colorScheme.error,
-                                    size: 22,
+                                    size: 20,
                                   ),
-                                  tooltip: "Reset Input Uang",
                                 ),
                               ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              "Kembalian:",
-                              style: TextStyle(fontSize: 14),
-                            ),
+                            const Text("Kembalian:"),
                             Text(
                               "Rp $formatKembalian",
                               style: TextStyle(
-                                fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 color: isCukup
                                     ? Colors.green
@@ -202,68 +227,46 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                     ),
                   ),
 
-                  // QUICK ACTION: UANG PAS
+                  // 3. QUICK ACTION & NUMPAD
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: () => widget.controller.quickFillUangPas(),
                       icon: const Icon(Icons.bolt, size: 16),
-                      label: const Text(
-                        "Uang Pas",
-                        style: TextStyle(fontSize: 13),
-                      ),
+                      label: const Text("Uang Pas"),
                     ),
                   ),
-
-                  // 3. CHIPS PECAHAN UANG (PEMBERSIH SINTAKS: AMBIL DATA PASIF)
                   _buildQuickCashChips(widget.controller, colorScheme),
                   const SizedBox(height: 12),
-
-                  // NUMPAD UTAMA DENGAN FILTER TOMBOL "C"
                   _buildNumpadPembayaran(widget.controller, colorScheme),
-
                   const SizedBox(height: 16),
 
-                  // ELEVATED BUTTON PROSES FINAL
+                  // 4. TOMBOL FINALISASI
                   ElevatedButton(
                     onPressed: isCukup
                         ? () async {
-                            // 1. Kunci data keranjang SEBELUM disimpan/direset ke dalam variabel lokal
-                            // Ini mencegah datanya hilang karena proses async database
                             final listProdukSaatIni =
                                 List<Map<String, dynamic>>.from(
                                   widget.controller.keranjang,
                                 );
                             final totalBelanjaan =
                                 widget.controller.totalBelanja;
+                            final nominalBayar =
+                                widget.controller.uangDiterimaDouble;
+                            final nominalKembali = widget.controller.kembalian;
 
-                            // 💡 SESUAIKAN: Ganti properti di bawah ini dengan nama variabel input uang & kembalian yang ada di controllermu
-                            final nominalBayar = widget
-                                .controller
-                                .uangDiterimaDouble; // Sementara jika pas, atau ganti ke variabel input uangmu
-                            final nominalKembali = widget
-                                .controller
-                                .kembalian; // Ganti ke nama getter kembalian di controller-mu
-
-                            // 2. Simpan transaksi ke database
                             String? invoice = await widget.controller
                                 .simpanTransaksi();
 
                             if (invoice != null && context.mounted) {
-                              // 3. Bungkus data menggunakan variabel lokal yang sudah kita kunci di atas
                               final Map<String, dynamic> dataUntukStruk = {
                                 'invoice': invoice,
                                 'total_belanja': totalBelanjaan,
                                 'uang_diterima': nominalBayar,
                                 'kembalian': nominalKembali,
-                                'keranjang':
-                                    listProdukSaatIni, // Oper data lokal aman
+                                'keranjang': listProdukSaatIni,
                               };
-
-                              // 4. Reset isi keranjang utama
                               widget.controller.resetKeranjang();
-
-                              // 5. Pindah halaman dengan aman
                               Navigator.pushAndRemoveUntil(
                                 context,
                                 MaterialPageRoute(
@@ -273,12 +276,20 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                                 ),
                                 (route) => route.isFirst,
                               );
-                            } else if (context.mounted) {
-                              // ... ScaffoldMessenger Gagal ...
                             }
                           }
-                        : null, child: null,
-                    // ... style button kamu
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      "PROSES TRANSAKSI",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),

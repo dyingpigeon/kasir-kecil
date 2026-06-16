@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "com.mfarhanjdm.kasir_kecil"
-    compileSdk = flutter.compileSdkVersion
+    // versi lama
+    // compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -24,8 +26,13 @@ android {
         applicationId = "com.mfarhanjdm.kasir_kecil"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+
+        // versi sbelum ubah
+        // minSdk = flutter.minSdkVersion
+        // targetSdk = flutter.targetSdkVersion
+
+        minSdk = 24
+        targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

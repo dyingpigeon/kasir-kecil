@@ -431,7 +431,16 @@ class ProdukController extends ChangeNotifier {
   // 6. CRUD BATCH & STOK
   // =======================================================================
 
-  /// Tambah batch restock — masuk antrian FIFO paling akhir
+  /// Tambah batch restock — masuk antrian FIFO paling akhir// ============================================================
+// PATCH untuk produk_controller.dart
+// Cari method tambahBatchRestock dan ganti dengan ini:
+// ============================================================
+
+  /// Tambah batch restock — masuk antrian FIFO paling akhir.
+  ///
+  /// 🔴 V3: Tambah parameter [sellPriceOverride] (nullable).
+  ///   - null        → batch mengikuti sell_price dari tabel products (default)
+  ///   - ada nilai   → batch ini punya harga jual khusus yang menimpa default
   Future<void> tambahBatchRestock({
     required int productId,
     required double qtyMasuk,
@@ -439,6 +448,7 @@ class ProdukController extends ChangeNotifier {
     String? barcodeFisik,
     String? catatanFaktur,
     String? tanggalMasuk,
+    double? sellPriceOverride, // 🔴 V3: null = ikuti harga products
   }) async {
     final db = await DatabaseHelperNew.instance.database;
     await db.insert('stock_batches', {
@@ -446,15 +456,14 @@ class ProdukController extends ChangeNotifier {
       'purchase_price': hargaModal,
       'qty_initial': qtyMasuk,
       'qty_remaining': qtyMasuk,
+      'sell_price': sellPriceOverride, // null disimpan sebagai NULL di SQLite
       'barcode_at_batch': barcodeFisik,
-      'received_at':
-          tanggalMasuk ?? DateTime.now().toLocal().toString(),
+      'received_at': tanggalMasuk ?? DateTime.now().toLocal().toString(),
       'note': catatanFaktur,
     });
     await refreshKatalog();
     await loadProductDetails(productId);
   }
-
   /// Koreksi batch — HARUS dipanggil setelah UI berhasil verifikasi biometrik
   Future<void> koreksiBatch({
     required int batchId,
