@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:kasir_kecil/utils/theme_data.dart';
-// 🔴 Ganti import KasirScreen menjadi MainNavigation
 import 'package:kasir_kecil/screens/main_navigation.dart';
-import 'package:kasir_kecil/screens/produk/tambah_jasa_screen.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => ProdukController()..loadDataInit(),
+        ),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
-final ProdukController _produkController = ProdukController();
+// final ProdukController _produkController = ProdukController();
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -24,9 +32,7 @@ class MyApp extends StatelessWidget {
       darkTheme: MyTheme.DarkTheme,
       themeMode: ThemeMode.system,
 
-      // 🔴 UBAH DI SINI: Panggil MainNavigation sebagai pintu gerbang utama aplikasi
       home: const MainNavigation(),
-      // home: TambahJasaScreen(),
     );
   }
 }

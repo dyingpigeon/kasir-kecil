@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kasir_kecil/screens/kasir/kasir_screen.dart';
 import 'package:kasir_kecil/screens/laporan/laporan_screen.dart';
 import 'package:kasir_kecil/screens/produk/produk_list_screen.dart';
+import 'package:kasir_kecil/screens/setting/setting_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -11,7 +12,7 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int _selectedIndex = 0;
+  int _selectedIndex = 1;
 
   // ========================================================
   // 🔴 SAKELAR ANIMASI: Ganti ke false jika tidak ingin ada animasi
@@ -20,12 +21,16 @@ class _MainNavigationState extends State<MainNavigation> {
 
   late PageController _pageController;
 
-  final List<Widget> _pages = [
+  List<Widget> get _pages => [
     // Pastikan tetap pakai PageStorageKey agar aman di kedua mode
     const KasirScreen(key: PageStorageKey('kasir_tab')),
     const ProdukListScreen(key: PageStorageKey('produk_tab')),
-    const LaporanScreen(key: PageStorageKey('laporan_tab')),
-    const Scaffold(body: Center(child: Text("Halaman Setting"))),
+    LaporanScreen(
+      key: const PageStorageKey('laporan_tab'),
+      isActive: _selectedIndex == 2,
+    ), // 🔴 wajib diisi
+    const SettingScreen(key: PageStorageKey('setting_tab')),
+    // const Scaffold(body: Center(child: Text("Halaman Setting"))),
   ];
 
   @override
@@ -50,7 +55,6 @@ class _MainNavigationState extends State<MainNavigation> {
         curve: Curves.easeInOut,
       );
     } else {
-      // MODE INSTAN: Langsung ubah state tanpa animasi
       setState(() {
         _selectedIndex = index;
       });

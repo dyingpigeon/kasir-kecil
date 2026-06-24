@@ -9,20 +9,26 @@ class StrukTemplate {
 
     // --- HELPER FONT ---
     // font-family="monospace" memastikan spasi karakter presisi
-    const String fontNormal = 'font-size="16" font-family="monospace" fill="black"';
-    const String fontBold = 'font-size="20" font-family="monospace" font-weight="bold" fill="black"';
+    const String fontNormal =
+        'font-size="16" font-family="monospace" fill="black"';
+    const String fontBold =
+        'font-size="20" font-family="monospace" font-weight="bold" fill="black"';
 
     // 1. HEADER TOKO
     y += 30;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontBold>KASIR KECIL STORE</text>\n';
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontBold>KASIR KECIL STORE</text>\n';
     y += 24;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontNormal>Jl. Merdeka No. 45 Pontianak</text>\n';
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Jl. Merdeka No. 45 Pontianak</text>\n';
     y += 20;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontNormal>Telp: 0812-3456-7890</text>\n';
-    
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Telp: 0812-3456-7890</text>\n';
+
     // Garis pembatas
     y += 24;
-    elemenSvg += '<text x="0" y="$y" $fontNormal>================================</text>\n';
+    elemenSvg +=
+        '<text x="0" y="$y" $fontNormal>================================</text>\n';
 
     // 2. INFO INVOICE
     final invoice = data['invoice'] ?? 'INV-XXXX';
@@ -33,10 +39,11 @@ class StrukTemplate {
     elemenSvg += '<text x="0" y="$y" $fontNormal>Tgl  : $tgl</text>\n';
     y += 24;
     elemenSvg += '<text x="0" y="$y" $fontNormal>Kasir: Admin</text>\n';
-    
+
     // Garis pembatas
     y += 24;
-    elemenSvg += '<text x="0" y="$y" $fontNormal>--------------------------------</text>\n';
+    elemenSvg +=
+        '<text x="0" y="$y" $fontNormal>--------------------------------</text>\n';
 
     // 3. LOOPING DAFTAR BELANJA
     List keranjang = data['keranjang'] ?? [];
@@ -49,17 +56,19 @@ class StrukTemplate {
       y += 24;
       // Nama produk rata kiri
       elemenSvg += '<text x="0" y="$y" $fontNormal>$name</text>\n';
-      
+
       y += 24;
       // Qty x Harga (Rata Kiri, digeser sedikit pakai spasi)
       elemenSvg += '<text x="0" y="$y" $fontNormal>  $qty x Rp $price</text>\n';
       // Subtotal (Rata Kanan di x=384)
-      elemenSvg += '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $subtotal</text>\n';
+      elemenSvg +=
+          '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $subtotal</text>\n';
     }
 
     // Garis pembatas
     y += 24;
-    elemenSvg += '<text x="0" y="$y" $fontNormal>--------------------------------</text>\n';
+    elemenSvg +=
+        '<text x="0" y="$y" $fontNormal>--------------------------------</text>\n';
 
     // 4. RINGKASAN PEMBAYARAN
     int totalBelanja = (data['total_belanja'] as num? ?? 0).toInt();
@@ -68,33 +77,41 @@ class StrukTemplate {
 
     y += 24;
     elemenSvg += '<text x="0" y="$y" $fontBold>TOTAL</text>\n';
-    elemenSvg += '<text x="384" y="$y" text-anchor="end" $fontBold>Rp $totalBelanja</text>\n';
-    
+    elemenSvg +=
+        '<text x="384" y="$y" text-anchor="end" $fontBold>Rp $totalBelanja</text>\n';
+
     y += 24;
     elemenSvg += '<text x="0" y="$y" $fontNormal>BAYAR</text>\n';
-    elemenSvg += '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $uangDiterima</text>\n';
+    elemenSvg +=
+        '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $uangDiterima</text>\n';
 
     y += 24;
     elemenSvg += '<text x="0" y="$y" $fontNormal>KEMBALI</text>\n';
-    elemenSvg += '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $kembalian</text>\n';
+    elemenSvg +=
+        '<text x="384" y="$y" text-anchor="end" $fontNormal>Rp $kembalian</text>\n';
 
     // Garis pembatas
     y += 24;
-    elemenSvg += '<text x="0" y="$y" $fontNormal>================================</text>\n';
+    elemenSvg +=
+        '<text x="0" y="$y" $fontNormal>================================</text>\n';
 
     // 5. FOOTER
     y += 30;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontNormal>TERIMA KASIH</text>\n';
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>TERIMA KASIH</text>\n';
     y += 20;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontNormal>BARANG YANG SUDAH DIBELI</text>\n';
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>BARANG YANG SUDAH DIBELI</text>\n';
     y += 20;
-    elemenSvg += '<text x="192" y="$y" text-anchor="middle" $fontNormal>TIDAK DAPAT DITUKAR KEMBALI</text>\n';
-    
+    elemenSvg +=
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>TIDAK DAPAT DITUKAR KEMBALI</text>\n';
+
     // Tambah padding bawah agar kertas gulung punya sisa ruang aman sebelum dirobek
-    y += 40; 
+    y += 60;
 
     // 6. BUNGKUS KE DALAM TAG SVG UTAMA
-    String finalSvgString = '''
+    String finalSvgString =
+        '''
     <svg width="384" height="${y.toInt()}" xmlns="http://www.w3.org/2000/svg">
       <rect width="100%" height="100%" fill="white"/>
       $elemenSvg
@@ -102,10 +119,6 @@ class StrukTemplate {
     ''';
 
     // Mengembalikan String SVG dan total tinggi kanvas yang dihitung
-    return {
-      'svg_string': finalSvgString,
-      'height': y.toInt(),
-      'width': 384,
-    };
+    return {'svg_string': finalSvgString, 'height': y.toInt(), 'width': 384};
   }
 }

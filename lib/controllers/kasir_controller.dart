@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'package:kasir_kecil/database/database_helper_new.dart';
 
 class KasirController extends ChangeNotifier {
+  final VoidCallback? onStokBerubah;
+  KasirController({this.onStokBerubah});
   // =======================================================================
   // 1. STATE & GETTER UTAMA
   // =======================================================================
@@ -15,20 +18,23 @@ class KasirController extends ChangeNotifier {
   String _uangDiterimaInput = "0";
   String get uangDiterimaStr => _uangDiterimaInput;
 
+  List<Map<String, dynamic>> _lowStockAlert = [];
+  List<Map<String, dynamic>> get lowStockAlert =>
+      List.unmodifiable(_lowStockAlert);
+
+  bool get hasLowStockAlert => _lowStockAlert.isNotEmpty;
+  bool get isKeranjangKosong => _keranjang.isEmpty;
+
+  // =======================================================================
+  // 2. COMPUTED STATE (GETTERS BERBASIS LOGIKA)
+  // =======================================================================
+
+  /// Membersihkan input teks uang dari karakter non-angka sebelum diproses secara numerik
   double get uangDiterimaDouble {
     if (_uangDiterimaInput.isEmpty) return 0.0;
     final cleanStr = _uangDiterimaInput.replaceAll(RegExp(r'[^0-9]'), '');
     return double.tryParse(cleanStr) ?? 0.0;
   }
-
-  List<Map<String, dynamic>> _lowStockAlert = [];
-  List<Map<String, dynamic>> get lowStockAlert =>
-      List.unmodifiable(_lowStockAlert);
-  bool get hasLowStockAlert => _lowStockAlert.isNotEmpty;
-
-  // =======================================================================
-  // 2. COMPUTED STATE
-  // =======================================================================
 
   double get totalBelanja {
     return _keranjang.fold(
@@ -53,10 +59,8 @@ class KasirController extends ChangeNotifier {
   bool get isUangCukup =>
       (uangDiterimaDouble >= totalBelanja) && (totalBelanja > 0);
 
-  bool get isKeranjangKosong => _keranjang.isEmpty;
-
   // =======================================================================
-  // 3. MANAJEMEN KERANJANG (DIREVISI UNTUK FIFO MULTI-BATCH)
+  // 3. MANAJEMEN KERANJANG BELANJA
   // =======================================================================
 
   Future<void> tambahProdukKeKeranjang({
@@ -71,18 +75,15 @@ class KasirController extends ChangeNotifier {
     );
 
     if (index != -1) {
-      // Produk sudah ada, hitung ulang berdasarkan total Qty baru
       double newQty = (_keranjang[index]['qty'] as double) + pilihanQty;
       await _kalkulasiUlangItemKeranjang(index, newQty);
     } else {
-      // Produk baru, tambahkan dengan Qty awal lalu kalkulasi
       _keranjang.add({
         'product_id': productId,
         'product_name': productName,
         'product_type': productType,
         'default_sell_price': defaultSellPrice,
         'qty': pilihanQty,
-        // Nilai sementara, akan langsung di-override oleh fungsi kalkulasi di bawah
         'sell_price': defaultSellPrice,
         'subtotal': 0.0,
         'total_hpp': 0.0,
@@ -94,7 +95,6 @@ class KasirController extends ChangeNotifier {
     }
   }
 
-  // 💡 UBAH MENJADI ASYNC
   Future<void> updateQtyItem(int index, double qtyBaru) async {
     if (qtyBaru <= 0) {
       hapusItemDariKeranjang(index);
@@ -103,7 +103,6 @@ class KasirController extends ChangeNotifier {
     await _kalkulasiUlangItemKeranjang(index, qtyBaru);
   }
 
-  // 💡 UBAH MENJADI ASYNC
   Future<void> kurangiQtyItemDariKeranjang(int index) async {
     if (index >= 0 && index < _keranjang.length) {
       double currentQty = (_keranjang[index]['qty'] as num).toDouble();
@@ -116,80 +115,20 @@ class KasirController extends ChangeNotifier {
     }
   }
 
-  /// Fungsi helper sentral untuk menghitung total harga & HPP secara akurat (Simulasi FIFO)
-  // Future<void> _kalkulasiUlangItemKeranjang(int index, double targetQty) async {
-  //   final item = _keranjang[index];
-
-  //   // Jika jasa, langsung kalikan tanpa cek batch
-  //   if (item['product_type'] == 'service') {
-  //     _keranjang[index]['qty'] = targetQty;
-  //     _keranjang[index]['subtotal'] =
-  //         targetQty * (item['sell_price'] as double);
-  //     notifyListeners();
-  //     return;
-  //   }
-
-  //   // Jika produk fisik, lakukan Look-ahead FIFO
-  //   final db = await DatabaseHelperNew.instance.database;
-  //   final batches = await db.query(
-  //     'stock_batches',
-  //     where: 'product_id = ? AND qty_remaining > 0',
-  //     whereArgs: [item['product_id']],
-  //     orderBy: 'received_at ASC',
-  //   );
-
-  //   double sisaKebutuhan = targetQty;
-  //   double totalSubtotal = 0.0;
-  //   double totalHpp = 0.0;
-
-  //   for (final batch in batches) {
-  //     if (sisaKebutuhan <= 0) break;
-
-  //     double sisaBatch = (batch['qty_remaining'] as num).toDouble();
-  //     double potong = sisaKebutuhan <= sisaBatch ? sisaKebutuhan : sisaBatch;
-
-  //     double modalBatch = (batch['purchase_price'] as num).toDouble();
-  //     double sellPriceBatch = batch['sell_price'] != null
-  //         ? (batch['sell_price'] as num).toDouble()
-  //         : (item['default_sell_price'] as double);
-
-  //     totalSubtotal += (potong * sellPriceBatch);
-  //     totalHpp += (potong * modalBatch);
-  //     sisaKebutuhan -= potong;
-  //   }
-
-  //   // Jika stok kurang dari permintaan (minus), sisa permintaan pakai harga default & HPP 0
-  //   if (sisaKebutuhan > 0) {
-  //     double defaultPrice = item['default_sell_price'] as double;
-  //     totalSubtotal += (sisaKebutuhan * defaultPrice);
-  //   }
-
-  //   // Update data di keranjang dengan hasil kalkulasi yang akurat
-  //   _keranjang[index]['qty'] = targetQty;
-  //   _keranjang[index]['subtotal'] = totalSubtotal;
-  //   _keranjang[index]['total_hpp'] = totalHpp;
-
-  //   // Hitung rata-rata harga jual agar UI keranjang menampilkan angka yang masuk akal
-  //   _keranjang[index]['sell_price'] = totalSubtotal / targetQty;
-  //   _keranjang[index]['hpp_per_unit'] = totalHpp / targetQty;
-
-  //   notifyListeners();
-  // }
-  /// Fungsi helper sentral untuk menghitung total harga & HPP secara akurat (Simulasi FIFO)
+  /// Helper sentral untuk menghitung total harga & HPP menggunakan simulasi Look-ahead FIFO
   Future<void> _kalkulasiUlangItemKeranjang(int index, double targetQty) async {
     final item = _keranjang[index];
 
-    // Jika jasa, langsung kalikan tanpa cek batch
+    // Produk jasa langsung dikalikan bypass kalkulasi batch stok
     if (item['product_type'] == 'service') {
       _keranjang[index]['qty'] = targetQty;
       _keranjang[index]['subtotal'] =
           targetQty * (item['sell_price'] as double);
-      _keranjang[index]['rincian_harga'] = null; // Tidak ada rincian campuran
+      _keranjang[index]['rincian_harga'] = null;
       notifyListeners();
       return;
     }
 
-    // Jika produk fisik, lakukan Look-ahead FIFO
     final db = await DatabaseHelperNew.instance.database;
     final batches = await db.query(
       'stock_batches',
@@ -201,8 +140,6 @@ class KasirController extends ChangeNotifier {
     double sisaKebutuhan = targetQty;
     double totalSubtotal = 0.0;
     double totalHpp = 0.0;
-
-    // 🔴 V3 FIX: Variabel penampung rincian/jejak harga
     List<String> listRincian = [];
 
     for (final batch in batches) {
@@ -220,30 +157,27 @@ class KasirController extends ChangeNotifier {
       totalHpp += (potong * modalBatch);
       sisaKebutuhan -= potong;
 
-      // 🔴 Rekam jejak untuk UI (Contoh: "4x 4000")
       listRincian.add("${potong.toInt()}x Rp ${sellPriceBatch.toInt()}");
     }
 
-    // Jika stok kurang dari permintaan (minus)
+    // Jika stok sitem tidak mencukupi permintaan kasir, sisa kebutuhan menggunakan harga default
     if (sisaKebutuhan > 0) {
       double defaultPrice = item['default_sell_price'] as double;
       totalSubtotal += (sisaKebutuhan * defaultPrice);
       listRincian.add("${sisaKebutuhan.toInt()}x Rp ${defaultPrice.toInt()}");
     }
 
-    // Update data di keranjang
     _keranjang[index]['qty'] = targetQty;
     _keranjang[index]['subtotal'] = totalSubtotal;
     _keranjang[index]['total_hpp'] = totalHpp;
-    _keranjang[index]['sell_price'] =
-        totalSubtotal / targetQty; // Harga rata-rata
+    _keranjang[index]['sell_price'] = totalSubtotal / targetQty;
     _keranjang[index]['hpp_per_unit'] = totalHpp / targetQty;
 
-    // 🔴 Simpan rincian ke keranjang jika harga campur lebih dari 1 batch
+    // Tampilkan rincian teks di UI jika item belanja memotong lebih dari 1 batch harga
     if (listRincian.length > 1) {
       _keranjang[index]['rincian_harga'] = listRincian.join(" + ");
     } else {
-      _keranjang[index]['rincian_harga'] = null; // Kosongkan jika cuma 1 harga
+      _keranjang[index]['rincian_harga'] = null;
     }
 
     notifyListeners();
@@ -263,7 +197,7 @@ class KasirController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 4. LAYAR PEMBAYARAN
+  // 4. LAYAR PEMBAYARAN (KEYPAD NYATA)
   // =======================================================================
 
   void initLayarPembayaran() {
@@ -308,7 +242,7 @@ class KasirController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 5. SIMPAN TRANSAKSI — INTI FIFO + BATCH SELL_PRICE OVERRIDE
+  // 5. SIMPAN TRANSAKSI (EKSEKUSI FIFO KE DATABASE)
   // =======================================================================
 
   Future<String?> simpanTransaksi() async {
@@ -324,9 +258,7 @@ class KasirController extends ChangeNotifier {
       double grossProfit = 0;
 
       await db.transaction((txn) async {
-        // ----------------------------------------------------------------
-        // LANGKAH 1: Simpan header transaksi
-        // ----------------------------------------------------------------
+        // 1. Simpan header transaksi awal (nilai HPP & profit diupdate di akhir transaksi)
         int transactionId = await txn.insert('transactions', {
           'invoice_number': invoiceNumber,
           'total_amount': totalBelanja,
@@ -337,21 +269,13 @@ class KasirController extends ChangeNotifier {
           'status': 'completed',
         });
 
-        // ----------------------------------------------------------------
-        // LANGKAH 2: Proses setiap item di keranjang
-        // ----------------------------------------------------------------
+        // 2. Pemrosesan pengurangan stok dan pencatatan item penjualan
         for (final item in _keranjang) {
           double hppAktualTotal = 0.0;
           double qty = item['qty'] as double;
           String productType = item['product_type'] as String;
-
-          // Harga jual yang sudah di-resolve saat tambah ke keranjang
-          // (sudah memperhitungkan batch override vs default products)
           double sellPriceItem = item['sell_price'] as double;
 
-          // ----------------------------------------------------------------
-          // LANGKAH 2a: FIFO — hanya untuk produk fisik
-          // ----------------------------------------------------------------
           if (productType == 'physical' && item['product_id'] != null) {
             double qtyHarusDipotong = qty;
 
@@ -371,8 +295,6 @@ class KasirController extends ChangeNotifier {
                   : sisaBatch;
               double modalBatch = (batch['purchase_price'] as num).toDouble();
 
-              // 🔴 V3: Resolve harga jual aktual dari batch saat simpan transaksi
-              // Konsisten dengan logika preview saat tambahProdukKeKeranjang
               final double? batchSellPriceOverride =
                   (batch['sell_price'] != null)
                   ? (batch['sell_price'] as num).toDouble()
@@ -381,17 +303,18 @@ class KasirController extends ChangeNotifier {
                   batchSellPriceOverride ??
                   (item['default_sell_price'] as double? ?? sellPriceItem);
 
+              // Update sisa kuantitas batch stok
               await txn.rawUpdate(
                 'UPDATE stock_batches SET qty_remaining = qty_remaining - ?, updated_at = ? WHERE id = ?',
                 [potong, DateTime.now().toLocal().toString(), batch['id']],
               );
 
+              // Insert item penjualan
               int txItemId = await txn.insert('transaction_items', {
                 'transaction_id': transactionId,
                 'product_id': item['product_id'],
                 'product_name': item['product_name'],
                 'product_type': productType,
-                // 🔴 Simpan harga jual aktual per batch (bisa berbeda tiap batch jika multi-batch)
                 'sell_price': sellPriceBatchAktual,
                 'hpp_per_unit': modalBatch,
                 'qty': potong,
@@ -399,6 +322,7 @@ class KasirController extends ChangeNotifier {
                 'total_hpp': modalBatch * potong,
               });
 
+              // Catat log deduksi stok untuk keperluan tracking audit rollback/void
               await txn.insert('stock_deductions', {
                 'transaction_item_id': txItemId,
                 'batch_id': batch['id'],
@@ -410,7 +334,7 @@ class KasirController extends ChangeNotifier {
               qtyHarusDipotong -= potong;
             }
 
-            // Sisa qty (stok tidak cukup — toleransi stok negatif)
+            // Skenario penanganan jika barang fisik terjual melebihi kapasitas stok sistem (minus)
             if (qtyHarusDipotong > 0) {
               await txn.insert('transaction_items', {
                 'transaction_id': transactionId,
@@ -425,9 +349,7 @@ class KasirController extends ChangeNotifier {
               });
             }
           } else {
-            // ----------------------------------------------------------------
-            // LANGKAH 2b: Produk jasa — tidak ada FIFO, HPP = 0
-            // ----------------------------------------------------------------
+            // Produk layanan/jasa diproses langsung tanpa sistem FIFO batch
             await txn.insert('transaction_items', {
               'transaction_id': transactionId,
               'product_id': item['product_id'],
@@ -446,9 +368,7 @@ class KasirController extends ChangeNotifier {
 
         grossProfit = totalBelanja - totalHpp;
 
-        // ----------------------------------------------------------------
-        // LANGKAH 3: Update header transaksi dengan HPP dan laba aktual
-        // ----------------------------------------------------------------
+        // 3. Finalisasi data profit laba kotor & HPP asli ke dalam tabel transaksi utama
         await txn.update(
           'transactions',
           {
@@ -469,13 +389,14 @@ class KasirController extends ChangeNotifier {
     } catch (e) {
       _isLoading = false;
       notifyListeners();
+      onStokBerubah?.call();
       debugPrint('Error simpan transaksi: $e');
       return null;
     }
   }
 
   // =======================================================================
-  // 6. VOID TRANSAKSI
+  // 6. VOID TRANSAKSI (ROLLBACK STOK BATCH)
   // =======================================================================
 
   Future<bool> voidTransaksi({
@@ -507,13 +428,16 @@ class KasirController extends ChangeNotifier {
           whereArgs: [transactionId],
         );
 
+        // Mengembalikan kuantitas stok yang terjual kembali ke batch log-nya masing-masing
         for (final item in items) {
           if (item['product_type'] == 'service') continue;
+
           final deductions = await txn.query(
             'stock_deductions',
             where: 'transaction_item_id = ?',
             whereArgs: [item['id']],
           );
+
           for (final deduction in deductions) {
             await txn.rawUpdate(
               'UPDATE stock_batches SET qty_remaining = qty_remaining + ?, updated_at = ? WHERE id = ?',
@@ -533,13 +457,14 @@ class KasirController extends ChangeNotifier {
     } catch (e) {
       _isLoading = false;
       notifyListeners();
+      onStokBerubah?.call();
       debugPrint('Error void transaksi: $e');
       return false;
     }
   }
 
   // =======================================================================
-  // 7. LOW STOCK ALERT
+  // 7. INJEKSI DATA EKSTERNAL
   // =======================================================================
 
   void injectLowStockAlert(List<Map<String, dynamic>> criticalProducts) {
@@ -548,14 +473,9 @@ class KasirController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 8. HELPER PRIVATE
+  // 8. HELPER PRIVATE UTILITIES
   // =======================================================================
 
-  /// Ambil data preview dari batch FIFO terlama yang masih aktif.
-  ///
-  /// Return map berisi:
-  /// - `hpp_per_unit` (double): harga modal dari batch
-  /// - `sell_price`  (double?): override harga jual batch, null jika tidak ada
   Future<Map<String, dynamic>> _getPreviewBatchData(int productId) async {
     final db = await DatabaseHelperNew.instance.database;
     final batches = await db.query(
@@ -572,16 +492,11 @@ class KasirController extends ChangeNotifier {
 
     final batch = batches.first;
     final double hppPerUnit = (batch['purchase_price'] as num).toDouble();
-
-    // 🔴 V3: Baca sell_price dari batch — bisa null jika tidak di-set
     final double? batchSellPrice = batch['sell_price'] != null
         ? (batch['sell_price'] as num).toDouble()
         : null;
 
-    return {
-      'hpp_per_unit': hppPerUnit,
-      'sell_price': batchSellPrice, // null = pakai harga default dari products
-    };
+    return {'hpp_per_unit': hppPerUnit, 'sell_price': batchSellPrice};
   }
 
   String _generateInvoiceNumber() {

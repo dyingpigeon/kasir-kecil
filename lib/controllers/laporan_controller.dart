@@ -36,12 +36,9 @@ class PeriodRange {
   bool get isHarian =>
       tipe == PeriodFilter.hariIni || tipe == PeriodFilter.kemarin;
 
-  // Untuk cek apakah periode ini sudah bisa ditutup buku
-  // (hanya periode bulanan penuh di masa lalu)
   bool get isTutupBukuEligible {
-    if (tipe != PeriodFilter.bulanan) return false;
     final now = DateTime.now();
-    // Bulan harus sudah lewat (bukan bulan berjalan)
+    if (tipe != PeriodFilter.bulanan) return false;
     return dari.year < now.year ||
         (dari.year == now.year && dari.month < now.month);
   }
@@ -75,147 +72,129 @@ class PeriodRange {
 
 class LaporanController extends ChangeNotifier {
   // =======================================================================
-  // 1. STATE & GETTER UTAMA
+  // 1. STATE VARIABLES (PRIVATE)
   // =======================================================================
+
   bool _isLoading = false;
   bool _isTxLoading = false;
+  bool _isPeriodClosed = false;
+  bool _hasMoreTransaksi = false;
 
-  // Filter periode aktif
-  PeriodRange _activePeriod = _buildPeriod(PeriodFilter.hariIni);
+  int _txOffset = 0;
+  static const int _txPageSize = 20;
+  int? _activeAuditId;
 
-  // State custom date picker
+  String _transaksiFilter = 'Semua';
+  String _transaksiSearch = '';
+
   DateTime? _customDari;
   DateTime? _customSampai;
 
-  // Data ringkasan keuangan
+  PeriodRange _activePeriod = _buildPeriod(PeriodFilter.hariIni);
   Map<String, dynamic> _ringkasan = {};
-
-  // Data grafik
-  List<Map<String, dynamic>> _chartData = []; // omzet per hari/bulan
-  List<Map<String, dynamic>> _trendMarginData = []; // margin per hari
-
-  // Data transaksi
-  List<Map<String, dynamic>> _transaksiList = [];
-  String _transaksiFilter = 'Semua'; // Semua, Lunas, Void
-  String _transaksiSearch = '';
-  bool _hasMoreTransaksi = false;
-  static const int _txPageSize = 20;
-  int _txOffset = 0;
-
-  // Data top produk
-  List<Map<String, dynamic>> _topProdukList = [];
-
-  // State tutup buku
-  bool _isPeriodClosed = false;
-  Map<String, dynamic>? _closingData; // data tutup buku jika sudah ditutup
-
-  // State audit — untuk alur dari laporan
-  int? _activeAuditId;
-  List<Map<String, dynamic>> _auditItems = [];
+  Map<String, dynamic>? _closingData;
   Map<String, dynamic>? _activeAuditSession;
+
+  List<Map<String, dynamic>> _chartData = [];
+  List<Map<String, dynamic>> _trendMarginData = [];
+  List<Map<String, dynamic>> _transaksiList = [];
+  List<Map<String, dynamic>> _topProdukList = [];
+  List<Map<String, dynamic>> _auditItems = [];
   List<Map<String, dynamic>> _riwayatAudit = [];
 
-  // Getters
+  // =======================================================================
+  // 2. PUBLIC GETTERS (READ-ONLY)
+  // =======================================================================
+
   bool get isLoading => _isLoading;
   bool get isTxLoading => _isTxLoading;
-  PeriodRange get activePeriod => _activePeriod;
+  bool get isPeriodClosed => _isPeriodClosed;
+  bool get hasMoreTransaksi => _hasMoreTransaksi;
+
+  String get transaksiFilter => _transaksiFilter;
+  String get transaksiSearch => _transaksiSearch;
+
   DateTime? get customDari => _customDari;
   DateTime? get customSampai => _customSampai;
+
+  PeriodRange get activePeriod => _activePeriod;
+  Map<String, dynamic>? get closingData => _closingData;
+  Map<String, dynamic>? get activeAuditSession => _activeAuditSession;
+  int? get activeAuditId => _activeAuditId;
+
   Map<String, dynamic> get ringkasan => Map.unmodifiable(_ringkasan);
   List<Map<String, dynamic>> get chartData => List.unmodifiable(_chartData);
   List<Map<String, dynamic>> get trendMarginData =>
       List.unmodifiable(_trendMarginData);
   List<Map<String, dynamic>> get transaksiList =>
       List.unmodifiable(_transaksiList);
-  String get transaksiFilter => _transaksiFilter;
-  String get transaksiSearch => _transaksiSearch;
-  bool get hasMoreTransaksi => _hasMoreTransaksi;
   List<Map<String, dynamic>> get topProdukList =>
       List.unmodifiable(_topProdukList);
-  bool get isPeriodClosed => _isPeriodClosed;
-  Map<String, dynamic>? get closingData => _closingData;
-  int? get activeAuditId => _activeAuditId;
   List<Map<String, dynamic>> get auditItems => List.unmodifiable(_auditItems);
-  Map<String, dynamic>? get activeAuditSession => _activeAuditSession;
   List<Map<String, dynamic>> get riwayatAudit =>
       List.unmodifiable(_riwayatAudit);
 
   // =======================================================================
-  // 2. COMPUTED STATE
+  // 3. COMPUTED STATE (LOGICAL GETTERS)
   // =======================================================================
 
-  /// Apakah periode ini memenuhi syarat tutup buku
   bool get canTutupBuku =>
       _activePeriod.isTutupBukuEligible && !_isPeriodClosed;
-
-  /// Apakah ada data di periode ini
   bool get hasData => _ringkasan.isNotEmpty;
+  bool get isCustomRangeReady => _customDari != null && _customSampai != null;
 
-  /// Total omzet — angka besar di atas halaman laporan
   double get totalOmzet =>
       (_ringkasan['total_revenue'] as num?)?.toDouble() ?? 0.0;
-
-  /// Laba bersih = laba kotor - beban kerugian
   double get labaBersih =>
       (_ringkasan['net_profit'] as num?)?.toDouble() ?? 0.0;
-
-  /// Laba kotor
   double get labaKotor =>
       (_ringkasan['gross_profit'] as num?)?.toDouble() ?? 0.0;
-
-  /// HPP total
   double get totalHpp => (_ringkasan['total_hpp'] as num?)?.toDouble() ?? 0.0;
-
-  /// Beban kerugian (rusak + hilang)
   double get totalBebanKerugian =>
       (_ringkasan['total_loss'] as num?)?.toDouble() ?? 0.0;
-
-  /// Jumlah transaksi
   int get jumlahTransaksi =>
       (_ringkasan['total_transactions'] as num?)?.toInt() ?? 0;
 
-  /// Rata-rata nilai transaksi
   double get rataRataTransaksi =>
       jumlahTransaksi > 0 ? totalOmzet / jumlahTransaksi : 0.0;
-
-  /// Margin bersih dalam persen
   double get marginPersen =>
       totalOmzet > 0 ? (labaBersih / totalOmzet) * 100 : 0.0;
 
-  /// Apakah custom date range sudah lengkap (dari + sampai sudah dipilih)
-  bool get isCustomRangeReady => _customDari != null && _customSampai != null;
-
-  /// Jumlah audit items yang belum diselesaikan
   int get auditItemsPending =>
       _auditItems.where((i) => i['status'] == 'pending').length;
 
-  /// Jumlah audit items dengan selisih yang belum ditangani
-  int get auditSelisihBelumTertangani => _auditItems
-      .where(
-        (i) =>
-            i['status'] == 'checked' &&
-            (i['qty_diff'] as num? ?? 0) != 0 &&
-            i['resolved'] == 0,
-      )
-      .length;
+  int get auditSelisihBelumTertangani {
+    return _auditItems
+        .where(
+          (i) =>
+              i['status'] == 'checked' &&
+              (i['qty_diff'] as num? ?? 0) != 0 &&
+              i['resolved'] == 0,
+        )
+        .length;
+  }
 
   // =======================================================================
-  // 3. INISIALISASI & LOAD DATA UTAMA
+  // 4. PERIOD NAVIGATION & INITIALIZATION
   // =======================================================================
 
-  /// Entry point — dipanggil saat tab laporan dibuka
   Future<void> loadDataInit() async {
     await setPeriod(PeriodFilter.hariIni);
     await loadRiwayatAudit();
   }
 
-  /// Ganti periode dan reload semua data laporan
+  /// Muat ulang data untuk periode/filter yang SEDANG AKTIF saat ini.
+  /// Beda dari loadDataInit() — method ini TIDAK mengubah _activePeriod,
+  /// cocok dipakai untuk refresh manual (swipe) maupun auto-refresh berkala.
+  Future<void> refreshDataAktif() async {
+    await _loadSemuaData();
+  }
+
   Future<void> setPeriod(PeriodFilter filter, {int? bulan, int? tahun}) async {
     _activePeriod = _buildPeriod(filter, bulan: bulan, tahun: tahun);
     await _loadSemuaData();
   }
 
-  /// Navigasi bulan prev/next (hanya untuk filter bulanan)
   Future<void> navigasiBulan(int delta) async {
     if (!_activePeriod.isBulanan) return;
     final current = _activePeriod.dari;
@@ -233,21 +212,18 @@ class LaporanController extends ChangeNotifier {
     await setPeriod(PeriodFilter.bulanan, bulan: bulanBaru, tahun: tahunBaru);
   }
 
-  /// Navigasi tahun prev/next (hanya untuk filter tahunan)
   Future<void> navigasiTahun(int delta) async {
     if (!_activePeriod.isTahunan) return;
     final tahunBaru = _activePeriod.dari.year + delta;
     await setPeriod(PeriodFilter.tahunan, tahun: tahunBaru);
   }
 
-  /// Set tanggal dari untuk custom range
   void setCustomDari(DateTime tanggal) {
     _customDari = tanggal;
-    _customSampai = null; // Reset sampai jika dari berubah
+    _customSampai = null;
     notifyListeners();
   }
 
-  /// Set tanggal sampai dan terapkan custom range
   Future<void> setCustomSampai(DateTime tanggal) async {
     _customSampai = tanggal;
     notifyListeners();
@@ -263,7 +239,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 4. LOAD DATA INTERNAL
+  // 5. INTERNAL DATA LOADERS (SQL PIPELINES)
   // =======================================================================
 
   Future<void> _loadSemuaData() async {
@@ -289,7 +265,6 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ringkasan keuangan periode: omzet, hpp, laba kotor, beban, laba bersih
   Future<void> _loadRingkasan() async {
     final db = await DatabaseHelperNew.instance.database;
     final dari = _activePeriod.dari
@@ -301,13 +276,11 @@ class LaporanController extends ChangeNotifier {
         .replaceAll('T', ' ')
         .substring(0, 19);
 
-    // Jika periode sudah tutup buku, ambil dari daily_closings
     if (_isPeriodClosed && _closingData != null) {
       _ringkasan = Map.from(_closingData!);
       return;
     }
 
-    // Omzet dan HPP dari transaksi completed
     final txData = await db.rawQuery(
       '''
       SELECT 
@@ -316,13 +289,11 @@ class LaporanController extends ChangeNotifier {
         COALESCE(SUM(total_hpp), 0) as total_hpp,
         COALESCE(SUM(gross_profit), 0) as gross_profit
       FROM transactions
-      WHERE status = 'completed'
-        AND created_at >= ? AND created_at <= ?
+      WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
     ''',
       [dari, sampai],
     );
 
-    // Beban kerugian dari loss_logs
     final lossData = await db.rawQuery(
       '''
       SELECT COALESCE(SUM(total_loss), 0) as total_loss
@@ -340,7 +311,6 @@ class LaporanController extends ChangeNotifier {
     double totalLoss =
         (lossData.first['total_loss'] as num?)?.toDouble() ?? 0.0;
 
-    // Perbandingan periode sebelumnya (dari app_settings toggle)
     final setting = await db.query(
       'app_settings',
       where: 'key = ?',
@@ -366,7 +336,6 @@ class LaporanController extends ChangeNotifier {
     };
   }
 
-  /// Data grafik — per jam (harian), per hari (bulanan), per bulan (tahunan)
   Future<void> _loadChartData() async {
     final db = await DatabaseHelperNew.instance.database;
     final dari = _activePeriod.dari
@@ -379,20 +348,14 @@ class LaporanController extends ChangeNotifier {
         .substring(0, 19);
 
     String groupBy;
-    String labelFormat;
-
     if (_activePeriod.isHarian) {
-      // Per hari saja — tampilkan daftar transaksi langsung, tidak perlu grafik
       _chartData = [];
       return;
     } else if (_activePeriod.isBulanan ||
         _activePeriod.tipe == PeriodFilter.custom) {
       groupBy = "strftime('%Y-%m-%d', created_at)";
-      labelFormat = '%d';
     } else {
-      // Tahunan
       groupBy = "strftime('%Y-%m', created_at)";
-      labelFormat = '%m';
     }
 
     _chartData = await db.rawQuery(
@@ -402,16 +365,13 @@ class LaporanController extends ChangeNotifier {
         COALESCE(SUM(total_amount), 0) as omzet,
         COALESCE(SUM(gross_profit), 0) as laba_kotor
       FROM transactions
-      WHERE status = 'completed'
-        AND created_at >= ? AND created_at <= ?
-      GROUP BY $groupBy
-      ORDER BY label ASC
+      WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
+      GROUP BY $groupBy ORDER BY label ASC
     ''',
       [dari, sampai],
     );
   }
 
-  /// Data tren margin — per hari dalam periode
   Future<void> _loadTrendMargin() async {
     if (_activePeriod.isHarian) {
       _trendMarginData = [];
@@ -436,15 +396,12 @@ class LaporanController extends ChangeNotifier {
         COALESCE(SUM(gross_profit), 0) as laba_kotor,
         COALESCE(SUM(total_hpp), 0) as hpp
       FROM transactions
-      WHERE status = 'completed'
-        AND created_at >= ? AND created_at <= ?
-      GROUP BY tanggal
-      ORDER BY tanggal ASC
+      WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
+      GROUP BY tanggal ORDER BY tanggal ASC
     ''',
       [dari, sampai],
     );
 
-    // Hitung margin persen per hari
     _trendMarginData = raw.map((row) {
       double omzet = (row['omzet'] as num?)?.toDouble() ?? 0.0;
       double labaKotor = (row['laba_kotor'] as num?)?.toDouble() ?? 0.0;
@@ -453,7 +410,6 @@ class LaporanController extends ChangeNotifier {
     }).toList();
   }
 
-  /// Top produk terlaris di periode aktif
   Future<void> _loadTopProduk() async {
     final db = await DatabaseHelperNew.instance.database;
     final dari = _activePeriod.dari
@@ -468,24 +424,20 @@ class LaporanController extends ChangeNotifier {
     _topProdukList = await db.rawQuery(
       '''
       SELECT 
-        ti.product_name,
-        ti.product_type,
+        ti.product_name, ti.product_type,
         SUM(ti.qty) as total_qty,
         SUM(ti.subtotal) as total_omzet,
         SUM(ti.total_hpp) as total_hpp
       FROM transaction_items ti
       JOIN transactions t ON t.id = ti.transaction_id
-      WHERE t.status = 'completed'
-        AND t.created_at >= ? AND t.created_at <= ?
+      WHERE t.status = 'completed' AND t.created_at >= ? AND t.created_at <= ?
       GROUP BY ti.product_name, ti.product_type
-      ORDER BY total_omzet DESC
-      LIMIT 10
+      ORDER BY total_omzet DESC LIMIT 10
     ''',
       [dari, sampai],
     );
   }
 
-  /// Cek apakah periode bulanan ini sudah ditutup buku
   Future<void> _cekStatusTutupBuku() async {
     if (!_activePeriod.isBulanan) {
       _isPeriodClosed = false;
@@ -505,10 +457,9 @@ class LaporanController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 5. TRANSAKSI — LOAD & FILTER
+  // 6. TRANSACTIONS PIPELINE & PAGINATION
   // =======================================================================
 
-  /// Load transaksi dengan pagination
   Future<void> _loadTransaksi({bool reset = false}) async {
     if (reset) {
       _txOffset = 0;
@@ -565,25 +516,21 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load lebih banyak transaksi (pagination — "lihat semua")
   Future<void> loadMoreTransaksi() async {
     if (!_hasMoreTransaksi || _isTxLoading) return;
     await _loadTransaksi();
   }
 
-  /// Ganti filter transaksi (Semua / Lunas / Void)
   Future<void> updateTransaksiFilter(String filter) async {
     _transaksiFilter = filter;
     await _loadTransaksi(reset: true);
   }
 
-  /// Update search transaksi
   Future<void> updateTransaksiSearch(String keyword) async {
     _transaksiSearch = keyword;
     await _loadTransaksi(reset: true);
   }
 
-  /// Load detail satu transaksi beserta item-itemnya
   Future<Map<String, dynamic>> loadDetailTransaksi(int transactionId) async {
     final db = await DatabaseHelperNew.instance.database;
 
@@ -600,16 +547,13 @@ class LaporanController extends ChangeNotifier {
       whereArgs: [transactionId],
       orderBy: 'id ASC',
     );
-
     return {'transaksi': tx.first, 'items': items};
   }
 
   // =======================================================================
-  // 6. TUTUP BUKU
+  // 7. FINANCIAL CLOSING (TUTUP BUKU)
   // =======================================================================
 
-  /// Cek kondisi sebelum tutup buku ditampilkan ke user
-  /// Return map berisi status tiap checklist item
   Future<Map<String, dynamic>> preCekTutupBuku() async {
     final db = await DatabaseHelperNew.instance.database;
     final dari = _activePeriod.dari
@@ -621,14 +565,10 @@ class LaporanController extends ChangeNotifier {
         .replaceAll('T', ' ')
         .substring(0, 19);
 
-    // Cek apakah ada transaksi pending (tidak ada di skema kita, semua langsung completed)
-    // Cek audit fisik terakhir di periode ini
     final auditData = await db.rawQuery(
       '''
-      SELECT COUNT(*) as total 
-      FROM audit_sessions 
-      WHERE status = 'completed'
-        AND started_at >= ? AND started_at <= ?
+      SELECT COUNT(*) as total FROM audit_sessions 
+      WHERE status = 'completed' AND started_at >= ? AND started_at <= ?
     ''',
       [dari, sampai],
     );
@@ -636,13 +576,12 @@ class LaporanController extends ChangeNotifier {
     bool sudahAudit = (auditData.first['total'] as num?)?.toInt() != 0;
 
     return {
-      'tidak_ada_pending': true, // Selalu true di arsitektur kita
-      'tidak_ada_void_pending': true, // Void langsung final
+      'tidak_ada_pending': true,
+      'tidak_ada_void_pending': true,
       'sudah_audit': sudahAudit,
     };
   }
 
-  /// Eksekusi tutup buku — kunci semua transaksi periode ini
   Future<bool> eksekusiTutupBuku() async {
     if (!canTutupBuku) return false;
 
@@ -651,11 +590,8 @@ class LaporanController extends ChangeNotifier {
 
     try {
       final db = await DatabaseHelperNew.instance.database;
-
-      // Hitung snapshot stok akhir periode
       final stokSnapshot = await _buildStokSnapshot();
 
-      // Kalkulasi ulang semua angka untuk memastikan akurasi
       final dari = _activePeriod.dari
           .toIso8601String()
           .replaceAll('T', ' ')
@@ -673,8 +609,7 @@ class LaporanController extends ChangeNotifier {
           COALESCE(SUM(total_hpp), 0) as total_hpp,
           COALESCE(SUM(gross_profit), 0) as gross_profit
         FROM transactions
-        WHERE status = 'completed'
-          AND created_at >= ? AND created_at <= ?
+        WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
       ''',
         [dari, sampai],
       );
@@ -707,7 +642,7 @@ class LaporanController extends ChangeNotifier {
         'total_loss': totalLoss,
         'net_profit': grossProfit - totalLoss,
         'stock_snapshot_json': stokSnapshot,
-        'summary_json': null, // Bisa diisi nanti untuk export
+        'summary_json': null,
       });
 
       await _cekStatusTutupBuku();
@@ -722,19 +657,16 @@ class LaporanController extends ChangeNotifier {
     }
   }
 
-  /// Build snapshot stok semua produk fisik aktif saat tutup buku
   Future<String> _buildStokSnapshot() async {
     final db = await DatabaseHelperNew.instance.database;
     final stokData = await db.rawQuery('''
-      SELECT p.id, p.name, p.unit,
-             COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
+      SELECT p.id, p.name, p.unit, COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
       FROM products p
       LEFT JOIN stock_batches sb ON sb.product_id = p.id
       WHERE p.type = 'physical' AND p.is_active = 1
       GROUP BY p.id
     ''');
 
-    // Simpan sebagai JSON string sederhana
     final buffer = StringBuffer('[');
     for (int i = 0; i < stokData.length; i++) {
       final item = stokData[i];
@@ -748,25 +680,20 @@ class LaporanController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 7. AUDIT FISIK (dari halaman laporan)
+  // 8. PHYSICAL AUDIT SYSTEM
   // =======================================================================
 
-  /// Mulai sesi audit baru
   Future<void> mulaiAudit() async {
     _isLoading = true;
     notifyListeners();
 
     final db = await DatabaseHelperNew.instance.database;
-
-    // Ambil semua produk fisik aktif beserta stok sistem saat ini
     final produkFisik = await db.rawQuery('''
-      SELECT p.id, p.name, p.unit,
-             COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
+      SELECT p.id, p.name, p.unit, COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
       FROM products p
       LEFT JOIN stock_batches sb ON sb.product_id = p.id
       WHERE p.type = 'physical' AND p.is_active = 1
-      GROUP BY p.id
-      ORDER BY p.name ASC
+      GROUP BY p.id ORDER BY p.name ASC
     ''');
 
     int auditId = await db.insert('audit_sessions', {
@@ -801,7 +728,6 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load semua audit items untuk sesi aktif
   Future<void> _loadAuditItems() async {
     if (_activeAuditId == null) return;
     final db = await DatabaseHelperNew.instance.database;
@@ -811,14 +737,12 @@ class LaporanController extends ChangeNotifier {
       SELECT ai.*, p.name as product_name, p.unit
       FROM audit_items ai
       JOIN products p ON p.id = ai.product_id
-      WHERE ai.audit_id = ?
-      ORDER BY ai.id ASC
+      WHERE ai.audit_id = ? ORDER BY ai.id ASC
     ''',
       [_activeAuditId],
     );
   }
 
-  /// Submit hasil cek satu produk
   Future<void> submitCekProduk({
     required int auditItemId,
     required int productId,
@@ -845,8 +769,7 @@ class LaporanController extends ChangeNotifier {
       await txn.rawUpdate(
         '''
         UPDATE audit_sessions 
-        SET total_checked = total_checked + 1,
-            total_discrepancy = total_discrepancy + ?
+        SET total_checked = total_checked + 1, total_discrepancy = total_discrepancy + ?
         WHERE id = ?
       ''',
         [adaSelisih ? 1 : 0, _activeAuditId],
@@ -857,7 +780,6 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lewati satu produk dalam sesi audit
   Future<void> lewatiCekProduk(int auditItemId) async {
     final db = await DatabaseHelperNew.instance.database;
     await db.update(
@@ -867,12 +789,7 @@ class LaporanController extends ChangeNotifier {
       whereArgs: [auditItemId],
     );
     await db.rawUpdate(
-      '''
-      UPDATE audit_sessions 
-      SET total_skipped = total_skipped + 1,
-          total_checked = total_checked + 1
-      WHERE id = ?
-    ''',
+      'UPDATE audit_sessions SET total_skipped = total_skipped + 1, total_checked = total_checked + 1 WHERE id = ?',
       [_activeAuditId],
     );
 
@@ -880,13 +797,9 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tangani selisih — dipanggil dari halaman ringkasan selisih
-  /// Ini hanya update status di audit_items; aksi nyata (catatKehilangan/koreksiBatch)
-  /// dilakukan oleh ProdukController, lalu panggil markSelisihTertangani
   Future<void> markSelisihTertangani({
     required int auditItemId,
-    required String
-    penyebab, // 'expired','stolen','lost','correction','unknown'
+    required String penyebab,
   }) async {
     final db = await DatabaseHelperNew.instance.database;
     await db.update(
@@ -899,10 +812,8 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Selesaikan sesi audit
   Future<void> selesaikanAudit() async {
     if (_activeAuditId == null) return;
-
     final db = await DatabaseHelperNew.instance.database;
 
     final lossData = await db.rawQuery(
@@ -930,7 +841,6 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load riwayat semua sesi audit yang sudah selesai
   Future<void> loadRiwayatAudit() async {
     final db = await DatabaseHelperNew.instance.database;
     _riwayatAudit = await db.query(
@@ -942,18 +852,15 @@ class LaporanController extends ChangeNotifier {
   }
 
   // =======================================================================
-  // 8. FORMAT LAPORAN UNTUK WHATSAPP
+  // 9. WHATSAPP EXPORT GENERATORS
   // =======================================================================
 
-  /// Generate teks ringkasan laporan untuk dikirim ke WhatsApp
-  /// Format monospace dengan backtick triple agar rapi di WhatsApp
   String generateWaRingkasan() {
     final period = _activePeriod.labelDisplay;
     final closedLabel = _isPeriodClosed ? ' _(SUDAH DITUTUP)_' : '';
 
     return '''*Laporan ${_isPeriodClosed ? 'Arsip ' : ''}$period*$closedLabel
 
-```
 Omzet       : ${_formatRupiah(totalOmzet)}
 HPP         : ${_formatRupiah(totalHpp)}
 Laba Kotor  : ${_formatRupiah(labaKotor)}
@@ -964,17 +871,16 @@ Margin      : ${marginPersen.toStringAsFixed(1)}%
 
 Transaksi   : $jumlahTransaksi
 Rata-rata   : ${_formatRupiah(rataRataTransaksi)}
-```
+
 
 _Dikirim dari Kasir Digital Padeharang_''';
   }
 
-  /// Generate teks detail lengkap untuk dikirim ke WhatsApp
   String generateWaDetail() {
     final ringkasanText = generateWaRingkasan();
-
     final txBuffer = StringBuffer();
     txBuffer.writeln('\n*Detail Transaksi:*\n```');
+
     for (final tx in _transaksiList.take(30)) {
       final status = tx['status'] == 'voided' ? '[VOID]' : '';
       final invoice = tx['invoice_number'].toString().split('-').last;
@@ -992,7 +898,7 @@ _Dikirim dari Kasir Digital Padeharang_''';
   }
 
   // =======================================================================
-  // 9. HELPER PRIVATE
+  // 10. PRIVATE UTILITIES
   // =======================================================================
 
   Future<double> _getOmzetPeriodeSebelumnya() async {
@@ -1025,10 +931,8 @@ _Dikirim dari Kasir Digital Padeharang_''';
 
     final result = await db.rawQuery(
       '''
-      SELECT COALESCE(SUM(total_amount), 0) as omzet
-      FROM transactions
-      WHERE status = 'completed'
-        AND created_at >= ? AND created_at <= ?
+      SELECT COALESCE(SUM(total_amount), 0) as omzet FROM transactions
+      WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
     ''',
       [dariPrev.toIso8601String(), sampaiPrev.toIso8601String()],
     );
@@ -1037,15 +941,12 @@ _Dikirim dari Kasir Digital Padeharang_''';
   }
 
   String _formatRupiah(double angka) {
-    if (angka >= 1000000) {
+    if (angka >= 1000000)
       return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
-    } else if (angka >= 1000) {
-      return 'Rp ${(angka / 1000).toStringAsFixed(0)}rb';
-    }
+    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)}rb';
     return 'Rp ${angka.toStringAsFixed(0)}';
   }
 
-  /// Build PeriodRange berdasarkan filter
   static PeriodRange _buildPeriod(
     PeriodFilter filter, {
     int? bulan,
@@ -1060,7 +961,6 @@ _Dikirim dari Kasir Digital Padeharang_''';
           sampai: DateTime(now.year, now.month, now.day, 23, 59, 59),
           tipe: filter,
         );
-
       case PeriodFilter.kemarin:
         final kemarin = now.subtract(const Duration(days: 1));
         return PeriodRange(
@@ -1075,7 +975,6 @@ _Dikirim dari Kasir Digital Padeharang_''';
           ),
           tipe: filter,
         );
-
       case PeriodFilter.bulanan:
         final b = bulan ?? now.month;
         final t = tahun ?? now.year;
@@ -1084,7 +983,6 @@ _Dikirim dari Kasir Digital Padeharang_''';
           sampai: DateTime(t, b + 1, 0, 23, 59, 59),
           tipe: filter,
         );
-
       case PeriodFilter.tahunan:
         final t = tahun ?? now.year;
         return PeriodRange(
@@ -1092,7 +990,6 @@ _Dikirim dari Kasir Digital Padeharang_''';
           sampai: DateTime(t, 12, 31, 23, 59, 59),
           tipe: filter,
         );
-
       case PeriodFilter.custom:
         return PeriodRange(
           dari: DateTime(now.year, now.month, now.day),

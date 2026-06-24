@@ -2855,26 +2855,46 @@ class DatabaseHelperNew {
       )
     """);
 
-    // 3. PRODUCTS
+    // TABEL BARU: FMCG_CATALOG
+    // Data referensi murni — bukan milik toko, tidak ikut backup toko,
+    // tidak di-FK ketat oleh tabel lain. Fungsinya cuma sumber autofill.
     await db.execute("""
-      CREATE TABLE products (
-        id              INTEGER PRIMARY KEY AUTOINCREMENT,
-        name            TEXT    NOT NULL,
-        category_id     INTEGER,
-        type            TEXT    NOT NULL DEFAULT 'physical'
-                                CHECK (type IN ('physical','service')),
-        sell_price      INTEGER NOT NULL DEFAULT 0,
-        unit            TEXT    NOT NULL DEFAULT 'pcs',
-        barcode         TEXT    UNIQUE,
-        is_active       INTEGER NOT NULL DEFAULT 1,
-        is_prepopulated INTEGER NOT NULL DEFAULT 0,
-        manufacturer    TEXT,
-        image_path      TEXT,
-        created_at      TEXT    DEFAULT (datetime('now','localtime')),
-        updated_at      TEXT    DEFAULT (datetime('now','localtime')),
-        FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
-      )
-    """);
+  CREATE TABLE fmcg_catalog (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT    NOT NULL,
+    barcode      TEXT    UNIQUE,
+    category_id  INTEGER,        -- kategori "saran", bukan FK ketat
+    unit         TEXT    NOT NULL DEFAULT 'pcs',
+    manufacturer TEXT,
+    created_at   TEXT    DEFAULT (datetime('now','localtime'))
+  )
+""");
+    await db.execute("CREATE INDEX idx_fmcg_barcode ON fmcg_catalog (barcode)");
+    await db.execute("CREATE INDEX idx_fmcg_name    ON fmcg_catalog (name)");
+
+    // 3. PRODUCTS
+    // 3. PRODUCTS — is_prepopulated DIHAPUS, sudah tidak relevan
+    await db.execute("""
+  CREATE TABLE products (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL,
+    category_id     INTEGER,
+    type            TEXT    NOT NULL DEFAULT 'physical'
+                            CHECK (type IN ('physical','service')),
+    sell_price      INTEGER NOT NULL DEFAULT 0,
+    unit            TEXT    NOT NULL DEFAULT 'pcs',
+    barcode         TEXT    UNIQUE,
+    is_active       INTEGER NOT NULL DEFAULT 1,
+    manufacturer    TEXT,
+    image_path      TEXT,
+    source_fmcg_id  INTEGER,   -- opsional, sekadar jejak "disalin dari katalog FMCG mana"
+                                -- TANPA FK constraint ketat, karena fmcg_catalog
+                                -- bisa di-refresh/diganti tanpa harus jaga integritas tabel ini
+    created_at      TEXT    DEFAULT (datetime('now','localtime')),
+    updated_at      TEXT    DEFAULT (datetime('now','localtime')),
+    FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
+  )
+""");
     await db.execute("CREATE INDEX idx_products_barcode ON products (barcode)");
     await db.execute("CREATE INDEX idx_products_name   ON products (name)");
     await db.execute(
@@ -3215,6 +3235,59 @@ class DatabaseHelperNew {
   // SEED DATA — harga pakai INTEGER (Rupiah bulat, tanpa .0)
   // ================================================================
   Future _seedDatabase(Database db) async {
+    // SEED: FMCG_CATALOG — data katalog referensi (BUKAN produk toko)
+    final fmcgCatalog = <Map<String, dynamic>>[
+      {
+        'id': 1,
+        'name': 'Indomie Goreng',
+        'barcode': '8999999045055',
+        'category_id': 2,
+        'unit': 'pcs',
+        'manufacturer': 'PT Indofood',
+      },
+      {
+        'id': 2,
+        'name': 'Indomie Goreng 75g',
+        'barcode': '8999999045062',
+        'category_id': 2,
+        'unit': 'pcs',
+        'manufacturer': 'PT Indofood',
+      },
+      {
+        'id': 3,
+        'name': 'Aqua 600ml',
+        'barcode': '8993560151074',
+        'category_id': 2,
+        'unit': 'pcs',
+        'manufacturer': 'PT Danone',
+      },
+      {
+        'id': 4,
+        'name': 'Beras 1kg',
+        'barcode': '8999999112233',
+        'category_id': 4,
+        'unit': 'kg',
+        'manufacturer': 'Umum',
+      },
+      {
+        'id': 5,
+        'name': 'Pulpen Pilot G-1',
+        'barcode': '8997123456789',
+        'category_id': 3,
+        'unit': 'pcs',
+        'manufacturer': 'Pilot',
+      },
+      {
+        'id': 6,
+        'name': 'Sabun Lifebuoy',
+        'barcode': '8887777001122',
+        'category_id': 5,
+        'unit': 'pcs',
+        'manufacturer': 'PT Unilever',
+      },
+    ];
+    for (final f in fmcgCatalog) await db.insert('fmcg_catalog', f);
+
     // APP_SETTINGS
     final settings = <Map<String, String>>[
       {
@@ -3321,6 +3394,9 @@ class DatabaseHelperNew {
     }
 
     // PRODUCTS — sell_price INTEGER
+    // SEED: PRODUCTS — produk yang BENAR-BENAR sudah dijual toko ini
+    // (source_fmcg_id menunjuk ke fmcg_catalog di atas, hanya sebagai jejak —
+    //  bukan FK ketat, jadi aman walau fmcg_catalog suatu saat diubah/refresh)
     final products = <Map<String, dynamic>>[
       {
         'id': 1,
@@ -3331,8 +3407,8 @@ class DatabaseHelperNew {
         'unit': 'pcs',
         'barcode': '8999999045055',
         'is_active': 1,
-        'is_prepopulated': 1,
         'manufacturer': 'PT Indofood',
+        'source_fmcg_id': 1,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
       },
@@ -3345,8 +3421,8 @@ class DatabaseHelperNew {
         'unit': 'pcs',
         'barcode': '8993560151074',
         'is_active': 1,
-        'is_prepopulated': 1,
         'manufacturer': 'PT Danone',
+        'source_fmcg_id': 3,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
       },
@@ -3359,8 +3435,8 @@ class DatabaseHelperNew {
         'unit': 'kg',
         'barcode': '8999999112233',
         'is_active': 1,
-        'is_prepopulated': 1,
         'manufacturer': 'Umum',
+        'source_fmcg_id': 4,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
       },
@@ -3373,8 +3449,8 @@ class DatabaseHelperNew {
         'unit': 'pcs',
         'barcode': '8997123456789',
         'is_active': 1,
-        'is_prepopulated': 1,
         'manufacturer': 'Pilot',
+        'source_fmcg_id': 5,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
       },
@@ -3387,11 +3463,13 @@ class DatabaseHelperNew {
         'unit': 'pcs',
         'barcode': '8887777001122',
         'is_active': 1,
-        'is_prepopulated': 1,
         'manufacturer': 'PT Unilever',
+        'source_fmcg_id': 6,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
       },
+      // Produk jasa (Fotokopi, Jilid, Laminating) TIDAK punya source_fmcg_id
+      // karena jasa tidak ada di katalog FMCG — null secara default
       {
         'id': 6,
         'name': 'Fotokopi A4 Hitam Putih',
@@ -3401,7 +3479,6 @@ class DatabaseHelperNew {
         'unit': 'lembar',
         'barcode': null,
         'is_active': 1,
-        'is_prepopulated': 0,
         'manufacturer': null,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
@@ -3415,7 +3492,6 @@ class DatabaseHelperNew {
         'unit': 'buah',
         'barcode': null,
         'is_active': 1,
-        'is_prepopulated': 0,
         'manufacturer': null,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
@@ -3429,7 +3505,6 @@ class DatabaseHelperNew {
         'unit': 'lembar',
         'barcode': null,
         'is_active': 1,
-        'is_prepopulated': 0,
         'manufacturer': null,
         'created_at': '2026-05-01 08:00:00',
         'updated_at': '2026-05-01 08:00:00',
@@ -4102,19 +4177,102 @@ class DatabaseHelperNew {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getUnusedFmcgProducts({
+  /// Cari produk FMCG untuk autocomplete/typeahead.
+  /// Otomatis mendeteksi apakah produk itu sudah ada di toko (products)
+  /// berdasarkan barcode yang sama.
+  Future<List<Map<String, dynamic>>> getFmcgProducts({
     String keyword = "",
   }) async {
     final db = await instance.database;
-    String sql =
-        "SELECT * FROM products WHERE is_prepopulated = 1 "
-        "AND barcode NOT IN (SELECT barcode FROM products WHERE is_prepopulated = 0 AND is_active = 1)";
+
+    String sql = '''
+    SELECT 
+      fc.id,
+      fc.name,
+      fc.barcode,
+      fc.category_id,
+      fc.unit,
+      fc.manufacturer,
+      CASE WHEN p.id IS NOT NULL THEN 1 ELSE 0 END AS is_already_exist,
+      p.id   AS existing_product_id,
+      p.name AS existing_product_name
+    FROM fmcg_catalog fc
+    LEFT JOIN products p 
+      ON p.barcode = fc.barcode AND p.is_active = 1
+    WHERE 1=1
+  ''';
+
     final List<dynamic> args = [];
     if (keyword.isNotEmpty) {
-      sql += " AND (name LIKE ? OR barcode LIKE ?)";
+      sql += " AND (fc.name LIKE ? OR fc.barcode LIKE ?)";
       args.addAll(['%$keyword%', '%$keyword%']);
     }
-    sql += " ORDER BY name ASC LIMIT 100";
+
+    sql += " ORDER BY fc.name ASC LIMIT 100";
     return await db.rawQuery(sql, args);
-  } 
+  }
+
+  /// Cari satu produk FMCG berdasarkan barcode hasil scan.
+  /// Dipakai untuk autofill form tambah produk.
+  Future<Map<String, dynamic>?> getFmcgProductByBarcode(String barcode) async {
+    final db = await instance.database;
+
+    String sql = '''
+    SELECT 
+      fc.id,
+      fc.name,
+      fc.barcode,
+      fc.category_id,
+      fc.unit,
+      fc.manufacturer,
+      CASE WHEN p.id IS NOT NULL THEN 1 ELSE 0 END AS is_already_exist,
+      p.id   AS existing_product_id,
+      p.name AS existing_product_name
+    FROM fmcg_catalog fc
+    LEFT JOIN products p 
+      ON p.barcode = fc.barcode AND p.is_active = 1
+    WHERE fc.barcode = ?
+    LIMIT 1
+  ''';
+
+    final result = await db.rawQuery(sql, [barcode]);
+    return result.isNotEmpty ? result.first : null;
+  }
+
+  Future<List<Map<String, dynamic>>> getCategories() async {
+    final db = await instance.database;
+    // Mengambil semua kategori dan mengurutkannya berdasarkan ID
+    return await db.query('categories', orderBy: 'id ASC');
+  }
+
+  Future<Map<String, dynamic>?> getProductRestockData(int productId) async {
+    final db = await instance.database;
+
+    // 1. Ambil data stok dasar dari View
+    final stockInfoList = await db.query(
+      'product_stock',
+      where: 'id = ?',
+      whereArgs: [productId],
+    );
+
+    if (stockInfoList.isEmpty) return null;
+    final pInfo = stockInfoList.first;
+
+    // 2. Ambil harga modal terakhir dari batch terbaru
+    final batchInfoList = await db.query(
+      'stock_batches',
+      columns: ['purchase_price'],
+      where: 'product_id = ?',
+      orderBy: 'received_at DESC',
+      limit: 1,
+    );
+
+    // 3. Gabungkan dan kembalikan ke Controller
+    return {
+      ...pInfo, // Membawa stock_qty, active_batch_count, sell_price, dll
+      'last_purchase_price': batchInfoList.isNotEmpty
+          ? batchInfoList.first['purchase_price']
+          : 0,
+    };
+  }
 }

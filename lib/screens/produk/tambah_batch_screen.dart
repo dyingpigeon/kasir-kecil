@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 class TambahBatchScreen extends StatefulWidget {
-  final ProdukController controller;
   final int productId;
   final String productName;
   final int currentStock;
@@ -15,7 +15,6 @@ class TambahBatchScreen extends StatefulWidget {
 
   const TambahBatchScreen({
     super.key,
-    required this.controller,
     required this.productId,
     required this.productName,
     required this.currentStock,
@@ -29,6 +28,8 @@ class TambahBatchScreen extends StatefulWidget {
 }
 
 class _TambahBatchScreenState extends State<TambahBatchScreen> {
+  late final ProdukController _controller;
+
   final TextEditingController _jumlahController = TextEditingController();
   final TextEditingController _modalController = TextEditingController();
   final TextEditingController _tanggalController = TextEditingController(
@@ -49,6 +50,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   @override
   void initState() {
     super.initState();
+    _controller = context.read<ProdukController>();
     _totalStockPreview = widget.currentStock;
   }
 
@@ -116,7 +118,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await widget.controller.tambahBatchRestock(
+      await _controller.tambahBatchRestock(
         productId: widget.productId,
         qtyMasuk: qtyMasuk,
         hargaModal: hargaModal,

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
-import 'package:kasir_kecil/widgets/header.dart'; // Pastikan path ini benar
-// import 'widgets/search_bar_section.dart';
+import 'package:kasir_kecil/widgets/header.dart';
 import 'produk_detail_screen.dart';
-import 'widgets/category_tabs_section.dart';
 import 'widgets/product_card_item.dart';
-import 'package:kasir_kecil/controllers/kasir_controller.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 class ProdukListScreen extends StatefulWidget {
@@ -16,18 +14,17 @@ class ProdukListScreen extends StatefulWidget {
 }
 
 class _ProdukListScreen extends State<ProdukListScreen> {
-  final KasirController _kasirController = KasirController();
-  final ProdukController _produkController = ProdukController();
+  late final ProdukController _produkController;
 
   @override
   void initState() {
     super.initState();
+    _produkController = context.read<ProdukController>();
     _produkController.loadDataInit();
   }
 
   @override
   void dispose() {
-    _kasirController.dispose();
     _produkController.dispose();
     super.dispose();
   }
@@ -37,7 +34,6 @@ class _ProdukListScreen extends State<ProdukListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // ColorScheme
     final colorScheme = Theme.of(context).colorScheme;
 
     // Data Dummy untuk dicoba

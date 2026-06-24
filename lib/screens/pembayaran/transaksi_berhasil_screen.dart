@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kasir_kecil/utils/struk_template.dart';
 import 'package:kasir_kecil/utils/struk_converter.dart';
 import 'package:kasir_kecil/utils/struk_pdf_helper.dart';
-import 'package:kasir_kecil/utils/printer_manager.dart';
+import '/utils/printer_manager.dart';
 
 class TransaksiBerhasilScreen extends StatelessWidget {
   final Map<String, dynamic> dataTransaksi;
@@ -211,46 +211,92 @@ class TransaksiBerhasilScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // TOMBOL PRINT BT
-                      // TOMBOL PRINT BT
+                      // 🔴 TOMBOL PRINT BT - VERSI PRODUKSI TERINTEGRASI
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            // 1. Beri notifikasi visual ke kasir bahwa sistem sedang bekerja
+                            // 1. Beri notifikasi visual awal ke kasir
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text("Memproses gambar struk..."),
+                                duration: Duration(milliseconds: 800),
                               ),
                             );
 
                             try {
-                              // 2. Jahit dataTransaksi menjadi teks XML SVG
+                              // 2. Validasi koneksi printer secara real-time
+                              if (!PrinterManager.isConnected) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      "Printer terputus. Mencoba menghubungkan kembali...",
+                                    ),
+                                  ),
+                                );
+
+                                // Memicu pencarian otomatis printer default (Pola nama RPP02N dkk)
+                                // Catatan: Jika ingin menggunakan sistem Bottom Sheet, kamu bisa arahkan user ke PrinterScreen,
+                                // tetapi di sini kita lakukan reconnection otomatis demi kecepatan kasir.
+                                bool terhubungKembali =
+                                    await PrinterManager.hubungkanPrinter();
+                                if (!terhubungKembali) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          "❌ Gagal menyambungkan printer. Pastikan printer menyala!",
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                  return; // Hentikan proses jika printer benar-benar mati
+                                }
+                              }
+
+                              // 3. Jahit dataTransaksi menjadi teks XML SVG via StrukTemplate
                               final hasilRakit = StrukTemplate.rakitStrukSvg(
                                 dataTransaksi,
                               );
                               final String svgString = hasilRakit['svg_string'];
                               final int tinggiKertas = hasilRakit['height'];
 
-                              // 3. Ubah teks SVG tersebut menjadi Biner Gambar Hitam Putih
+                              // 4. Ubah teks SVG tersebut menjadi Biner Gambar Hitam Putih via StrukConverter
                               final imageBytes =
                                   await StrukConverter.konversiSvgKeByte(
                                     svgString,
-                                    384, // Lebar fixed printer 58mm
+                                    384, // Lebar fixed printer thermal 58mm
                                     tinggiKertas,
                                   );
 
                               if (imageBytes != null && context.mounted) {
-                                // 4. (NANTI) Tembak ke printer Bluetooth jika sudah ada
-                                // bool suksesCetak = await PrinterManager.cetakGambarStruk(imageBytes);
+                                // 5. TEMBAK DATA BINER GAMBAR LANGSUNG KE PRINTER BLUETOOTH AKTIF
+                                bool suksesCetak =
+                                    await PrinterManager.cetakGambarStruk(
+                                      imageBytes,
+                                    );
 
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      "Gambar struk siap dikirim ke epPOS!",
-                                    ),
-                                    backgroundColor: Colors.green,
-                                  ),
-                                );
+                                if (context.mounted) {
+                                  if (suksesCetak) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          "🖨️ Struk berhasil dicetak!",
+                                        ),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          "❌ Gagal mengirim data cetak ke hardware.",
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                }
                               }
                             } catch (e) {
                               if (context.mounted) {

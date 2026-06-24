@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 // Import Controller
 import 'package:kasir_kecil/controllers/kasir_controller.dart';
-import 'package:kasir_kecil/controllers/produk_controller.dart'; // 🔴 Tambahkan ini
+import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 // Import Widget & Database
 import 'package:kasir_kecil/database/database_helper_new.dart';
@@ -12,9 +13,9 @@ import 'widgets/keranjang_section.dart';
 import 'widgets/sticky_checkout_bar.dart';
 import 'widgets/testing_db_panel.dart';
 import 'widgets/product_card_item.dart';
-import 'widgets/product_card_grid.dart';
 import 'package:kasir_kecil/screens/produk/widgets/category_tabs_section.dart';
 import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart';
+import 'widgets/scanner_widget.dart';
 
 class KasirScreen extends StatefulWidget {
   const KasirScreen({super.key});
@@ -24,9 +25,8 @@ class KasirScreen extends StatefulWidget {
 }
 
 class _KasirScreenState extends State<KasirScreen> {
-  // 1. Inisialisasi 2 Controller (Kasir & Produk)
-  final KasirController _kasirController = KasirController();
-  final ProdukController _produkController = ProdukController();
+  late final KasirController _kasirController;
+  late final ProdukController _produkController;
 
   // 2. STATE MANAGEMENT TAMPILAN
   bool _showTestingDB = false;
@@ -48,19 +48,24 @@ class _KasirScreenState extends State<KasirScreen> {
   @override
   void initState() {
     super.initState();
-    // Load data produk dari database saat layar kasir dibuka
+
+    _produkController = context.read<ProdukController>();
+
+    _kasirController = KasirController(
+      onStokBerubah: () => _produkController.loadDataInit(),
+    );
+
     _produkController.loadDataInit();
   }
 
   @override
   void dispose() {
     _kasirController.dispose();
-    _produkController.dispose();
     super.dispose();
   }
 
   // ALUR KELUAR: Melompat ke Layar Pembayaran terpisah
-  void _navigasiKePembayaran() {
+  void _navigasiKePembayaran() async {
     if (_kasirController.keranjang.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -68,13 +73,18 @@ class _KasirScreenState extends State<KasirScreen> {
       return;
     }
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        // 🔴 PERBAIKAN: Gunakan _kasirController, hapus tanda kurung ()
         builder: (context) => PembayaranScreen(controller: _kasirController),
       ),
     );
+
+    // 🔴 Setelah balik dari alur pembayaran (sukses ATAU dibatalkan via back),
+    // paksa ProdukController reload data stok terbaru dari DB.
+    if (mounted) {
+      _produkController.loadDataInit();
+    }
   }
 
   // konfirmasi hapus keranjang
@@ -357,30 +367,18 @@ class _KasirScreenState extends State<KasirScreen> {
           ),
         ),
 
-        // ==========================================
-        // B. SCANNER VIEW CONTROLLER REGION
-        // ==========================================
         SliverToBoxAdapter(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-            height: _isKameraAktif ? 180 : 0,
-            margin: EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: _isKameraAktif ? 12.0 : 0,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.black87,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: _isKameraAktif
-                ? const Center(
-                    child: Text(
-                      "Memuat Kamera Scanner...",
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+          child: ScannerWidget(
+            isAktif: _isKameraAktif,
+            onBarcodeDetected: (barcode) {
+              // 1. Matikan kamera agar tidak scan terus menerus
+              setState(() => _isKameraAktif = false);
+
+              // 2. Logika pencarian produk berdasarkan barcode
+              print("Barcode terdeteksi: $barcode");
+              // TODO: Panggil fungsi pencarian produkmu di sini
+              // contoh: widget.controller.tambahProdukByBarcode(barcode);
+            },
           ),
         ),
 
@@ -535,7 +533,8 @@ class _KasirScreenState extends State<KasirScreen> {
                             productId: productId,
                             productName: item['name'],
                             productType: item['type'],
-                            defaultSellPrice: (item['sell_price'] as num).toDouble(),
+                            defaultSellPrice: (item['sell_price'] as num)
+                                .toDouble(),
                           );
 
                           int indexTerakhir =

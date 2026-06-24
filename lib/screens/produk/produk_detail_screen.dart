@@ -446,14 +446,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               context,
               MaterialPageRoute(
                 builder: (context) => TambahBatchScreen(
-                  controller: widget.controller,
                   productId: widget.productId,
                   productName: productName,
                   currentStock: totalStock,
                   activeBatches: batches.length,
                   lastModalPrice: lastModal,
-                  // 🔴 V3: Kirim harga default agar TambahBatchScreen bisa
-                  // menampilkan referensi dan tombol "= Default"
                   defaultSellPrice: defaultSellPrice,
                 ),
               ),
