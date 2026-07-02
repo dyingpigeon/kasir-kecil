@@ -1,7 +1,5 @@
-import 'dart:typed_data';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:flutter/services.dart'; // Untuk rootBundle
-import 'package:printing/printing.dart'; // Untuk merender PDF
 
 class PrinterManager {
   // Instance utama dari package blue_thermal_printer

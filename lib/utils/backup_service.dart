@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 class BackupService {
   static const String _databaseName = "kasir_digital.db";
+  
   static const String _backupFileName = "kasir_kecil_backup.db";
 
   /// 1. FUNGSI BACKUP LOKAL KE 2 TEMPAT SEKALIGUS

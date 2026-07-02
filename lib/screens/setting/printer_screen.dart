@@ -1,43 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
-import '/utils/printer_manager.dart'; // Pastikan path import ini sesuai dengan foldermu
 
-class PrinterScreen extends StatefulWidget {
+import 'package:kasir_kecil/controllers/printer_controller.dart'; // Sesuaikan path
+
+class PrinterScreen extends StatelessWidget {
   const PrinterScreen({super.key});
 
-  @override
-  State<PrinterScreen> createState() => _PrinterScreenState();
-}
-
-class _PrinterScreenState extends State<PrinterScreen> {
-  bool _isConnected = false;
-  bool _isLoading = false;
-  String _printerName = "Belum terhubung";
-
-  @override
-  void initState() {
-    super.initState();
-    _checkStatus();
-  }
-
-  void _checkStatus() {
-    setState(() {
-      _isConnected = PrinterManager.isConnected;
-      _printerName = PrinterManager.activePrinterName;
-    });
-  }
-
   /// Memunculkan daftar Bluetooth yang paired
-  Future<void> _showPrinterList() async {
-    setState(() => _isLoading = true);
+  Future<void> _showPrinterList(BuildContext context) async {
+    // Gunakan context.read untuk memanggil fungsi tanpa me-rebuild UI saat memanggilnya
+    final controller = context.read<PrinterController>();
 
-    // Ambil daftar device dari Manager
-    List<BluetoothDevice> devices = await PrinterManager.getPairedDevices();
-
-    setState(() => _isLoading = false);
+    List<BluetoothDevice> devices = await controller.fetchDevices();
 
     if (devices.isEmpty) {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -50,17 +28,17 @@ class _PrinterScreenState extends State<PrinterScreen> {
       return;
     }
 
-    if (!mounted) return;
+    if (!context.mounted) return;
 
-    // Munculkan Bottom Sheet dengan tema dinamis
+    // Munculkan Bottom Sheet
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) {
-        final bottomSheetColorScheme = Theme.of(context).colorScheme;
+      builder: (bottomSheetContext) {
+        final bottomSheetColorScheme = Theme.of(bottomSheetContext).colorScheme;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 16.0),
           child: Column(
@@ -82,7 +60,6 @@ class _PrinterScreenState extends State<PrinterScreen> {
                 ),
               ),
               Divider(color: bottomSheetColorScheme.outlineVariant, height: 1),
-              // List device
               Expanded(
                 child: ListView.builder(
                   shrinkWrap: true,
@@ -107,8 +84,11 @@ class _PrinterScreenState extends State<PrinterScreen> {
                         ),
                       ),
                       onTap: () {
-                        Navigator.pop(context); // Tutup menu list
-                        _connectToSelectedDevice(device); // Lakukan koneksi
+                        Navigator.pop(bottomSheetContext); // Tutup menu list
+                        _connectToSelectedDevice(
+                          context,
+                          device,
+                        ); // Lakukan koneksi
                       },
                     );
                   },
@@ -122,18 +102,15 @@ class _PrinterScreenState extends State<PrinterScreen> {
   }
 
   /// Menghubungkan ke device yang diklik dari Bottom Sheet
-  Future<void> _connectToSelectedDevice(BluetoothDevice device) async {
-    setState(() => _isLoading = true);
+  Future<void> _connectToSelectedDevice(
+    BuildContext context,
+    BluetoothDevice device,
+  ) async {
+    final controller = context.read<PrinterController>();
 
-    bool sukses = await PrinterManager.hubungkanKePrinter(device);
+    bool sukses = await controller.connect(device);
 
-    setState(() {
-      _isConnected = sukses;
-      _isLoading = false;
-      _printerName = PrinterManager.activePrinterName;
-    });
-
-    if (mounted) {
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -147,8 +124,11 @@ class _PrinterScreenState extends State<PrinterScreen> {
     }
   }
 
-  Future<void> _handleTestPrint() async {
-    if (!_isConnected) {
+  /// Menangani aksi cetak uji coba
+  Future<void> _handleTestPrint(BuildContext context) async {
+    final controller = context.read<PrinterController>();
+
+    if (!controller.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('❌ Hubungkan printer terlebih dahulu.'),
@@ -157,8 +137,9 @@ class _PrinterScreenState extends State<PrinterScreen> {
       );
       return;
     }
-    bool sukses = await PrinterManager.cetakStrukCinta();
-    if (mounted && sukses) {
+
+    bool sukses = await controller.testPrint();
+    if (context.mounted && sukses) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('🖨️ Mencetak halaman uji coba...'),
@@ -170,7 +151,6 @@ class _PrinterScreenState extends State<PrinterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🔴 Mengambil palet warna dari Tema Sistem (Sama seperti ProdukDetailScreen)
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = colorScheme.surface;
     final cardColor = colorScheme.surfaceContainerHighest;
@@ -199,151 +179,160 @@ class _PrinterScreenState extends State<PrinterScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: primaryColor))
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'PRINTER DEFAULT',
+      // Gunakan Consumer untuk hanya me-rebuild area Body saat status berubah
+      body: Consumer<PrinterController>(
+        builder: (context, printer, child) {
+          if (printer.isLoading) {
+            return Center(
+              child: CircularProgressIndicator(color: primaryColor),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'PRINTER DEFAULT',
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // ── KARTU STATUS PRINTER ──
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 45,
+                        height: 45,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.print_outlined,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              printer.activePrinterName,
+                              style: TextStyle(
+                                color: colorScheme.onSurface,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Text(
+                                  printer.isConnected
+                                      ? 'Terhubung'
+                                      : 'Terputus',
+                                  style: TextStyle(
+                                    color: printer.isConnected
+                                        ? Colors.green
+                                        : Colors.red,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  printer.isConnected
+                                      ? ' · siap cetak'
+                                      : ' · tidak aktif',
+                                  style: TextStyle(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // ── TOMBOL AKSI ──
+                Center(
+                  child: TextButton(
+                    onPressed: () => _showPrinterList(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      'Cari printer lain',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                Center(
+                  child: TextButton(
+                    onPressed: () => _handleTestPrint(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: Text(
+                      'Cetak halaman uji',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // ── DESKRIPSI FOOTER ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    'Printer default ini dipakai otomatis saat cetak struk. Bisa diganti sementara dari layar pratinjau struk.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: colorScheme.onSurfaceVariant,
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.1,
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // ── KARTU STATUS PRINTER (Meniru gaya ProdukDetailScreen) ──
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(16), // Radius 16
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 45,
-                          height: 45,
-                          decoration: BoxDecoration(
-                            // Warna background icon dinamis dari primary container
-                            color: colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.print_outlined,
-                            color: colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Nama printer dinamis
-                              Text(
-                                _printerName,
-                                style: TextStyle(
-                                  color: colorScheme.onSurface,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(
-                                    _isConnected ? 'Terhubung' : 'Terputus',
-                                    style: TextStyle(
-                                      color: _isConnected
-                                          ? Colors.green
-                                          : Colors.red,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    _isConnected
-                                        ? ' · siap cetak'
-                                        : ' · tidak aktif',
-                                    style: TextStyle(
-                                      color: colorScheme.onSurfaceVariant,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // ── TOMBOL AKSI ──
-                  Center(
-                    child: TextButton(
-                      onPressed: _showPrinterList,
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
-                        ),
-                      ),
-                      child: Text(
-                        'Cari printer lain',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  Center(
-                    child: TextButton(
-                      onPressed: _handleTestPrint,
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
-                        ),
-                      ),
-                      child: Text(
-                        'Cetak halaman uji',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // ── DESKRIPSI FOOTER ──
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(
-                      'Printer default ini dipakai otomatis saat cetak struk. Bisa diganti sementara dari layar pratinjau struk.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          );
+        },
+      ),
     );
   }
 }

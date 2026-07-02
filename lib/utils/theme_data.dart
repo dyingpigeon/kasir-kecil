@@ -27,7 +27,7 @@ class MyTheme {
   // 2. DARK THEME
   static ThemeData DarkTheme = ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: const Color(0xFF121216),
+    scaffoldBackgroundColor: const Color.fromARGB(255, 0, 0, 0),
     colorScheme: ColorScheme.fromSeed(
       // Seed color menentukan harmoni warna turunan lainnya
       seedColor: const Color(0xFF38B2AC),
@@ -43,7 +43,7 @@ class MyTheme {
       onTertiary: Colors.black,
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1E2036),
+      backgroundColor: Color.fromARGB(255, 0, 0, 0),
       foregroundColor: Colors.white,
     ),
   );

@@ -1,9 +1,16 @@
+// package import
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+// global widgets
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart';
+
+// local widgets and screens
 import 'produk_detail_screen.dart';
 import 'widgets/product_card_item.dart';
+
+//controller
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 class ProdukListScreen extends StatefulWidget {
@@ -19,62 +26,25 @@ class _ProdukListScreen extends State<ProdukListScreen> {
   @override
   void initState() {
     super.initState();
+
+    // init data
     _produkController = context.read<ProdukController>();
-    _produkController.loadDataInit();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _produkController.loadDataInit();
+    });
   }
 
   @override
   void dispose() {
-    _produkController.dispose();
     super.dispose();
   }
 
-  // Kamera state
+  // kamera state
   bool _isKameraAktif = false;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-
-    // Data Dummy untuk dicoba
-    // final List<Map<String, dynamic>> dummyProducts = [
-    //   {
-    //     "name": "Indomie Goreng",
-    //     "barcode": "8999999045055",
-    //     "unit": "pcs",
-    //     "stock": 48,
-    //     "price": "Rp 3.500",
-    //     "icon": Icons.ramen_dining,
-    //     "color": Colors.redAccent,
-    //   },
-    //   {
-    //     "name": "Aqua 600ml",
-    //     "barcode": "8993560151074",
-    //     "unit": "pcs",
-    //     "stock": 4,
-    //     "price": "Rp 4.000",
-    //     "icon": Icons.water_drop,
-    //     "color": Colors.blueAccent,
-    //   },
-    //   {
-    //     "name": "Beras 1kg",
-    //     "barcode": "8999999112233",
-    //     "unit": "kg",
-    //     "stock": 0,
-    //     "price": "Rp 15.000",
-    //     "icon": Icons.rice_bowl,
-    //     "color": Colors.pinkAccent,
-    //   },
-    //   {
-    //     "name": "Pulpen Pilot G-1",
-    //     "barcode": "8997123456789",
-    //     "unit": "pcs",
-    //     "stock": 30,
-    //     "price": "Rp 7.000",
-    //     "icon": Icons.edit,
-    //     "color": Colors.blueGrey,
-    //   },
-    // ];
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
@@ -95,7 +65,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                     actionButton: IconButton(
                       onPressed: () {
                         Navigator.push(
-                          context, // Butuh context agar Flutter tahu posisi layarnya di mana
+                          context,
                           MaterialPageRoute(
                             builder: (context) => TambahProdukScreen(),
                           ),
@@ -307,9 +277,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                       MaterialPageRoute(
                         builder: (context) => ProdukDetailScreen(
                           productId:
-                              item['id'], // Kirim ID int murni ke detail screen
-                          controller:
-                              _produkController, // Oper instance controller kasir Anda
+                              item['id'], // Kirim ID int murni ke detail screen // Oper instance controller kasir Anda
                         ),
                       ),
                     );

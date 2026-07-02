@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:provider/provider.dart';
 import 'backup_history_screen.dart';
 import 'package:kasir_kecil/utils/backup_service.dart';
-import 'package:kasir_kecil/utils/google_drive_service.dart';
+import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
 
 class BackupDataScreen extends StatefulWidget {
   const BackupDataScreen({super.key});
@@ -15,25 +15,17 @@ class BackupDataScreen extends StatefulWidget {
 class _BackupDataScreenState extends State<BackupDataScreen> {
   String frequency = '2x sehari';
   final BackupService _backupService = BackupService();
-  bool _isLoading = false;
-  GoogleSignInAccount? _akunGoogle;
+  late final CloudSyncController _cloudController;
 
   @override
   void initState() {
     super.initState();
-    _cekLoginGoogle();
-  }
-
-  Future<void> _cekLoginGoogle() async {
-    final akun = await GoogleDriveService.cekLoginSenyap();
-    if (mounted) {
-      setState(() {
-        _akunGoogle = akun;
-      });
-    }
+    // Inisialisasi controller
+    _cloudController = context.read<CloudSyncController>();
   }
 
   void _showSnackBar(String message, bool isSuccess) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -44,28 +36,21 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
   }
 
   Future<void> _handleLoginLogout() async {
-    setState(() => _isLoading = true);
-    if (_akunGoogle == null) {
-      final akunBaru = await GoogleDriveService.loginGoogle();
-      setState(() => _akunGoogle = akunBaru);
-      if (akunBaru != null) {
-        _showSnackBar(
-          "Berhasil terhubung ke Google Drive AppData Scope!",
-          true,
-        );
-      }
-    } else {
-      await GoogleDriveService.logoutGoogle();
-      setState(() => _akunGoogle = null);
+    if (_cloudController.isLoggedIn) {
+      await _cloudController.logout();
       _showSnackBar("Koneksi Google Drive diputus.", false);
+    } else {
+      bool sukses = await _cloudController.login();
+      if (sukses) {
+        _showSnackBar("Berhasil terhubung ke Google Drive!", true);
+      }
     }
-    setState(() => _isLoading = false);
   }
 
   Future<void> _handleLocalBackup() async {
-    setState(() => _isLoading = true);
+    setState(() {}); // Trigger loading lokal jika perlu
     bool sukses = await _backupService.backupLokal();
-    setState(() => _isLoading = false);
+    setState(() {});
 
     if (sukses) {
       _showSnackBar(
@@ -78,7 +63,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
   }
 
   Future<void> _handleCloudBackup() async {
-    if (_akunGoogle == null) {
+    if (!_cloudController.isLoggedIn) {
       _showSnackBar(
         "Silakan hubungkan akun Google Drive terlebih dahulu!",
         false,
@@ -86,20 +71,15 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
     File? dbFile = await _backupService.getActiveDatabaseFile();
-
     if (dbFile != null) {
-      bool suksesCloud = await GoogleDriveService.uploadBackupKeDrive(dbFile);
-      setState(() => _isLoading = false);
-
+      bool suksesCloud = await _cloudController.backupDatabase(dbFile);
       if (suksesCloud) {
-        _showSnackBar("Backup ke Cloud Google Drive (AppData) Berhasil!", true);
+        _showSnackBar("Backup ke Cloud Google Drive Berhasil!", true);
       } else {
         _showSnackBar("Gagal mengunggah cadangan ke Google Drive.", false);
       }
     } else {
-      setState(() => _isLoading = false);
       _showSnackBar("File database utama tidak ditemukan.", false);
     }
   }
@@ -130,9 +110,9 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
 
     if (konfirmasi != true) return;
 
-    setState(() => _isLoading = true);
+    setState(() {}); // Trigger loading
     bool sukses = await _backupService.restoreLokal();
-    setState(() => _isLoading = false);
+    setState(() {});
 
     if (sukses) {
       _showSnackBar(
@@ -154,108 +134,101 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
     final cardColor = colorScheme.surfaceContainerHighest;
     final primaryColor = colorScheme.primary;
 
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      appBar: AppBar(
-        backgroundColor: backgroundColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new,
-            size: 18,
-            color: colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "Backup & Data",
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: primaryColor))
-          : ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
+    // Bungkus seluruh Scaffold dengan Consumer agar UI update otomatis saat login/logout/loading
+    return Consumer<CloudSyncController>(
+      builder: (context, cloud, child) {
+        return Scaffold(
+          backgroundColor: backgroundColor,
+          appBar: AppBar(
+            backgroundColor: backgroundColor,
+            elevation: 0,
+            leading: IconButton(
+              icon: Icon(
+                Icons.arrow_back_ios_new,
+                size: 18,
+                color: colorScheme.onSurface,
               ),
-              children: [
-                Text(
-                  'AKUN CLOUD STORAGE',
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.1,
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              "Backup & Data",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            centerTitle: true,
+          ),
+          body: cloud.isLoading
+              ? Center(child: CircularProgressIndicator(color: primaryColor))
+              : ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
                   ),
-                ),
-                const SizedBox(height: 12),
-
-                // ── KARTU RINGKASAN DATA ACCOUNT (Gaya ProdukDetailScreen) ──
-                InkWell(
-                  onTap: _isLoading ? null : _handleLoginLogout,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(16),
+                  children: [
+                    Text(
+                      'AKUN CLOUD STORAGE',
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 45,
-                          height: 45,
-                          decoration: BoxDecoration(
-                            color: _akunGoogle != null
-                                ? colorScheme.primaryContainer
-                                : colorScheme.outlineVariant.withOpacity(0.5),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.cloud_queue_outlined,
-                            color: _akunGoogle != null
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onSurfaceVariant,
-                          ),
+                    const SizedBox(height: 12),
+
+                    // ── KARTU RINGKASAN DATA ACCOUNT ──
+                    InkWell(
+                      onTap: cloud.isLoading ? null : _handleLoginLogout,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _akunGoogle != null
-                                    ? _akunGoogle!.email
-                                    : 'Belum terhubung',
-                                style: TextStyle(
-                                  color: colorScheme.onSurface,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 45,
+                              height: 45,
+                              decoration: BoxDecoration(
+                                color: cloud.isLoggedIn
+                                    ? colorScheme.primaryContainer
+                                    : colorScheme.outlineVariant.withOpacity(
+                                        0.5,
+                                      ),
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                              const SizedBox(height: 4),
-                              Row(
+                              child: Icon(
+                                Icons.cloud_queue_outlined,
+                                color: cloud.isLoggedIn
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _akunGoogle != null ? 'Aktif' : 'Nonaktif',
+                                    cloud.isLoggedIn
+                                        ? cloud.userEmail
+                                        : 'Belum terhubung',
                                     style: TextStyle(
-                                      color: _akunGoogle != null
-                                          ? Colors.green
-                                          : Colors.red,
-                                      fontSize: 13,
+                                      color: colorScheme.onSurface,
                                       fontWeight: FontWeight.bold,
+                                      fontSize: 16,
                                     ),
                                   ),
+                                  const SizedBox(height: 4),
                                   Text(
-                                    _akunGoogle != null
-                                        ? ' · appdata folder'
-                                        : ' · cloud tidak aktif',
+                                    cloud.isLoggedIn
+                                        ? 'Aktif · appdata folder'
+                                        : 'Nonaktif · cloud tidak aktif',
                                     style: TextStyle(
                                       color: colorScheme.onSurfaceVariant,
                                       fontSize: 13,
@@ -263,155 +236,155 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                Text(
-                  'JADWAL BACKUP OTOMATIS',
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                    Text(
+                      'JADWAL BACKUP OTOMATIS',
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
-                // ── PANEL FREKUENSI DAN TIME TILE ──
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'FREKUENSI CLOUD BACKUP',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
+                    // ── PANEL FREKUENSI DAN TIME TILE ──
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _buildFrequencyButton(
-                            '1x sehari',
-                            colorScheme,
-                            primaryColor,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildFrequencyButton(
-                            '1x seminggu',
-                            colorScheme,
-                            primaryColor,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'JADWAL SINKRONISASI',
+                            'FREKUENSI CLOUD BACKUP',
                             style: TextStyle(
                               color: colorScheme.onSurfaceVariant,
                               fontSize: 12,
-                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: colorScheme.outlineVariant,
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              _buildFrequencyButton(
+                                '1x sehari',
+                                colorScheme,
+                                primaryColor,
                               ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '00:00',
-                              style: TextStyle(
-                                color: colorScheme.onSurface,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
+                              const SizedBox(width: 8),
+                              _buildFrequencyButton(
+                                '1x seminggu',
+                                colorScheme,
+                                primaryColor,
                               ),
-                            ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'JADWAL SINKRONISASI',
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: colorScheme.outlineVariant,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  '00:00',
+                                  style: TextStyle(
+                                    color: colorScheme.onSurface,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // ── ACTION BUTTON GROUP (Disamakan 100% dengan tombol Tambah Batch) ──
-                _buildActionButton(
-                  icon: Icons.history,
-                  label: "Lihat riwayat backup",
-                  cardColor: cardColor,
-                  colorScheme: colorScheme,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const BackupHistoryScreen(),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                _buildActionButton(
-                  icon: Icons.phone_android,
-                  label: "Backup lokal sekarang (2 tempat)",
-                  cardColor: cardColor,
-                  colorScheme: colorScheme,
-                  onPressed: _handleLocalBackup,
-                ),
-                const SizedBox(height: 6),
-                _buildActionButton(
-                  icon: Icons.cloud_upload_outlined,
-                  label: "Backup cloud sekarang (Google Drive)",
-                  cardColor: cardColor,
-                  colorScheme: colorScheme,
-                  onPressed: _handleCloudBackup,
-                  iconColor: Colors.orange, // Penanda khusus aksi awan rahasia
-                ),
-                const SizedBox(height: 6),
-                _buildActionButton(
-                  icon: Icons.download_outlined,
-                  label: "Restore data dari lokal",
-                  cardColor: cardColor,
-                  colorScheme: colorScheme,
-                  onPressed: _handleRestore,
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                // ── DESKRIPSI FOOTER ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text(
-                    'Pencadangan Cloud disimpan di folder aman terisolasi milik Google Drive. File tidak akan terlihat di halaman utama Drive demi mencegah file terhapus secara tidak sengaja.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                      height: 1.4,
+                    // ── ACTION BUTTON GROUP ──
+                    _buildActionButton(
+                      icon: Icons.history,
+                      label: "Lihat riwayat backup",
+                      cardColor: cardColor,
+                      colorScheme: colorScheme,
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const BackupHistoryScreen(),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    _buildActionButton(
+                      icon: Icons.phone_android,
+                      label: "Backup lokal sekarang (2 tempat)",
+                      cardColor: cardColor,
+                      colorScheme: colorScheme,
+                      onPressed: _handleLocalBackup,
+                    ),
+                    const SizedBox(height: 6),
+                    _buildActionButton(
+                      icon: Icons.cloud_upload_outlined,
+                      label: "Backup cloud sekarang (Google Drive)",
+                      cardColor: cardColor,
+                      colorScheme: colorScheme,
+                      onPressed: _handleCloudBackup,
+                      iconColor: Colors.orange,
+                    ),
+                    const SizedBox(height: 6),
+                    _buildActionButton(
+                      icon: Icons.download_outlined,
+                      label: "Restore data dari lokal",
+                      cardColor: cardColor,
+                      colorScheme: colorScheme,
+                      onPressed: _handleRestore,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ── DESKRIPSI FOOTER ──
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Text(
+                        'Pencadangan Cloud disimpan di folder aman terisolasi milik Google Drive. File tidak akan terlihat di halaman utama Drive demi mencegah file terhapus secara tidak sengaja.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+        );
+      },
     );
   }
 
@@ -429,10 +402,9 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
         backgroundColor: cardColor,
         foregroundColor: colorScheme.onSurface,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-        alignment:
-            Alignment.centerLeft, // Teks rata kiri rapi sesuai estetika list
+        alignment: Alignment.centerLeft,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16), // Radius 16 melengkung mulus
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: colorScheme.outlineVariant.withOpacity(0.5)),
         ),
         elevation: 0,

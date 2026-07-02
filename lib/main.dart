@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import 'package:kasir_kecil/utils/notification_service.dart'; // 👈 cukup ini
+
 import 'package:kasir_kecil/utils/theme_data.dart';
 import 'package:kasir_kecil/screens/main_navigation.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
+import 'package:kasir_kecil/controllers/app_setting_controller.dart';
+import 'package:kasir_kecil/controllers/printer_controller.dart';
+import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.instance.init();
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => ProdukController()..loadDataInit(),
-        ),
+        ChangeNotifierProvider(create: (_) => ProdukController()),
+        ChangeNotifierProvider(create: (_) => AppSettingController()),
+        ChangeNotifierProvider(create: (_) => PrinterController()),
+        ChangeNotifierProvider(create: (_) => CloudSyncController()),
       ],
       child: const MyApp(),
     ),
   );
 }
-
-// final ProdukController _produkController = ProdukController();
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -27,11 +35,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'POS Padeharang',
       debugShowCheckedModeBanner: false,
-
       theme: MyTheme.LightTheme,
       darkTheme: MyTheme.DarkTheme,
       themeMode: ThemeMode.system,
-
       home: const MainNavigation(),
     );
   }

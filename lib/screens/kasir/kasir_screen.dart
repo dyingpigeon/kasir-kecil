@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 // Import Controller
 import 'package:kasir_kecil/controllers/kasir_controller.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
+import 'package:kasir_kecil/controllers/printer_controller.dart';
 
 // Import Widget & Database
 import 'package:kasir_kecil/database/database_helper_new.dart';
@@ -27,6 +28,7 @@ class KasirScreen extends StatefulWidget {
 class _KasirScreenState extends State<KasirScreen> {
   late final KasirController _kasirController;
   late final ProdukController _produkController;
+  late final PrinterController _printerController;
 
   // 2. STATE MANAGEMENT TAMPILAN
   bool _showTestingDB = false;
@@ -50,12 +52,19 @@ class _KasirScreenState extends State<KasirScreen> {
     super.initState();
 
     _produkController = context.read<ProdukController>();
+    _printerController = context.read<PrinterController>();
 
     _kasirController = KasirController(
-      onStokBerubah: () => _produkController.loadDataInit(),
+      onStokBerubah: () {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _produkController.loadDataInit();
+        });
+      },
     );
 
-    _produkController.loadDataInit();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _produkController.loadDataInit();
+    });
   }
 
   @override
@@ -80,7 +89,6 @@ class _KasirScreenState extends State<KasirScreen> {
       ),
     );
 
-    // 🔴 Setelah balik dari alur pembayaran (sukses ATAU dibatalkan via back),
     // paksa ProdukController reload data stok terbaru dari DB.
     if (mounted) {
       _produkController.loadDataInit();
@@ -200,10 +208,46 @@ class _KasirScreenState extends State<KasirScreen> {
                   child: CustomHeader(
                     title: "Kasir",
                     subtitle: "Minggu, 10 Mei 2026",
+
+                    // ── INDIKATOR MENGGUNAKAN VARIABEL LOKAL ──
+                    indicators: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // ListenableBuilder akan me-rebuild bagian ini saja
+                        // setiap kali _printerController memanggil notifyListeners()
+                        ListenableBuilder(
+                          listenable: _printerController,
+                          builder: (context, child) {
+                            return IconButton(
+                              icon: Icon(
+                                _printerController.isConnected
+                                    ? Icons.print
+                                    : Icons.print_disabled,
+                                color: _printerController.isConnected
+                                    ? Colors.green
+                                    : colorScheme.onSurfaceVariant.withOpacity(
+                                        0.5,
+                                      ),
+                                size: 22,
+                              ),
+                              tooltip: _printerController.isConnected
+                                  ? 'Printer Terhubung'
+                                  : 'Printer Terputus',
+                              onPressed: () {
+                                // Contoh: Navigator.push ke PrinterScreen
+                              },
+                            );
+                          },
+                        ),
+
+                        // Slot untuk CloudSyncController / Google Drive nanti
+                      ],
+                    ),
+
+                    // ─────────────────────────────────────────
                     actionButton: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Tombol Switcher Kalkulator sudah dihapus
                         IconButton(
                           onPressed: () =>
                               setState(() => _showTestingDB = !_showTestingDB),
@@ -212,7 +256,6 @@ class _KasirScreenState extends State<KasirScreen> {
                             color: _showTestingDB
                                 ? Colors.redAccent
                                 : colorScheme.onSurfaceVariant,
-                            // size: 28,
                           ),
                           tooltip: "Test DB",
                         ),

@@ -1,189 +1,3 @@
-// import 'package:flutter/material.dart';
-// import 'package:kasir_kecil/screens/produk/tambah_jasa_screen.dart';
-
-// class TambahProdukScreen extends StatelessWidget {
-//   const TambahProdukScreen({super.key});
-
-//   @override
-//   Widget build(BuildContext context) {
-//     // 💡 Mengambil ColorScheme dari tema global aplikasi
-//     final colorScheme = Theme.of(context).colorScheme;
-
-//     // Pemetaan warna background dan card menggunakan semantic colors
-//     final backgroundColor = colorScheme.surface;
-//     final cardColor = colorScheme.surfaceContainerHighest; // atau surfaceVariant
-
-//     return Scaffold(
-//       backgroundColor: backgroundColor,
-//       appBar: AppBar(
-//         backgroundColor: backgroundColor,
-//         elevation: 0,
-//         leading: IconButton(
-//           icon: Icon(Icons.arrow_back_ios_new, size: 18, color: colorScheme.onSurface),
-//           onPressed: () => Navigator.pop(context),
-//         ),
-//         title: Text(
-//           "Tambah Produk",
-//           style: TextStyle(
-//             fontSize: 18,
-//             fontWeight: FontWeight.bold,
-//             color: colorScheme.onSurface,
-//           ),
-//         ),
-//         centerTitle: true,
-//       ),
-//       body: Padding(
-//         padding: const EdgeInsets.all(16.0),
-//         child: Column(
-//           crossAxisAlignment: CrossAxisAlignment.stretch,
-//           children: [
-//             Text(
-//               "Pilih cara menambahkan produk baru:",
-//               style: TextStyle(
-//                 color: colorScheme.onSurfaceVariant, // Pengganti Colors.grey
-//                 fontSize: 15,
-//                 fontWeight: FontWeight.w500,
-//               ),
-//             ),
-//             const SizedBox(height: 16),
-
-//             // 1. MENU OPSI: PILIH DARI DATABASE FMCG
-//             _buildMenuCard(
-//               context: context,
-//               cardColor: cardColor,
-//               colorScheme: colorScheme,
-//               icon: Icons.add_box,
-//               iconColor: colorScheme.primary, // Memakai warna utama aplikasi
-//               iconBgColor: colorScheme.primaryContainer, // Warna background container menyesuaikan primary
-//               title: "Pilih dari database FMCG",
-//               subtitle: "Cari dari ribuan produk yang sudah tersedia",
-//               onTap: () {
-//                 // TODO: Navigasi ke halaman pencarian database FMCG kamu
-//               },
-//             ),
-//             const SizedBox(height: 12),
-
-//             // 2. MENU OPSI: SCAN BARCODE PRODUK
-//             _buildMenuCard(
-//               context: context,
-//               cardColor: cardColor,
-//               colorScheme: colorScheme,
-//               icon: Icons.qr_code_scanner,
-//               iconColor: colorScheme.tertiary, // Menggunakan warna tersier/aksen (biasanya biru/ungu di Material 3)
-//               iconBgColor: colorScheme.tertiaryContainer,
-//               title: "Scan barcode produk",
-//               subtitle: "Arahkan kamera ke barcode barang",
-//               onTap: () {
-//                 // TODO: Panggil fungsi kamera / scanner barcode
-//               },
-//             ),
-//             const SizedBox(height: 24),
-
-//             // 3. TOMBOL BAWAH: TAMBAH LAYANAN JASA (OUTLINED STYLE)
-//             OutlinedButton.icon(
-//               onPressed: () {
-//                 Navigator.push(
-//                   context,
-//                   MaterialPageRoute(builder: (context) => const TambahJasaScreen()),
-//                 );
-//               },
-//               style: OutlinedButton.styleFrom(
-//                 padding: const EdgeInsets.symmetric(vertical: 16),
-//                 side: BorderSide(color: colorScheme.outlineVariant, width: 1), // Pengganti white24
-//                 shape: RoundedRectangleBorder(
-//                   borderRadius: BorderRadius.circular(12),
-//                 ),
-//               ),
-//               icon: Icon(Icons.add, size: 20, color: colorScheme.onSurface),
-//               label: Text(
-//                 "Tambah layanan jasa",
-//                 style: TextStyle(
-//                   color: colorScheme.onSurface, // Pengganti Colors.white
-//                   fontSize: 15,
-//                   fontWeight: FontWeight.bold,
-//                 ),
-//               ),
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-//   // REUSABLE WIDGET: UNTUK KARTU PILIHAN CARA TAMBAH BARANG
-//   Widget _buildMenuCard({
-//     required BuildContext context,
-//     required Color cardColor,
-//     required ColorScheme colorScheme, // 💡 Tambahkan parameter colorScheme
-//     required IconData icon,
-//     required Color iconColor,
-//     required Color iconBgColor,
-//     required String title,
-//     required String subtitle,
-//     required VoidCallback onTap,
-//   }) {
-//     return InkWell(
-//       onTap: onTap,
-//       borderRadius: BorderRadius.circular(16),
-//       child: Container(
-//         padding: const EdgeInsets.all(16),
-//         decoration: BoxDecoration(
-//           color: cardColor,
-//           borderRadius: BorderRadius.circular(16),
-//           border: Border.all(color: colorScheme.outlineVariant), // Pengganti white10
-//         ),
-//         child: Row(
-//           children: [
-//             // Kontainer Ikon Visual Kiri
-//             Container(
-//               width: 52,
-//               height: 52,
-//               decoration: BoxDecoration(
-//                 color: iconBgColor.withOpacity(0.4),
-//                 borderRadius: BorderRadius.circular(12),
-//               ),
-//               child: Icon(icon, color: iconColor, size: 26),
-//             ),
-//             const SizedBox(width: 16),
-
-//             // Deskripsi Menu (Tengah)
-//             Expanded(
-//               child: Column(
-//                 crossAxisAlignment: CrossAxisAlignment.start,
-//                 children: [
-//                   Text(
-//                     title,
-//                     style: TextStyle(
-//                       fontSize: 16,
-//                       fontWeight: FontWeight.bold,
-//                       color: colorScheme.onSurface, // Pengganti Colors.white
-//                     ),
-//                   ),
-//                   const SizedBox(height: 4),
-//                   Text(
-//                     subtitle,
-//                     style: TextStyle(
-//                       fontSize: 12,
-//                       color: colorScheme.onSurfaceVariant, // Pengganti Colors.grey
-//                     ),
-//                   ),
-//                 ],
-//               ),
-//             ),
-
-//             // Petunjuk Aksi Klik (Chevron Kanan)
-//             Icon(
-//               Icons.chevron_right,
-//               color: colorScheme.onSurfaceVariant.withOpacity(0.5), // Pengganti white.withOpacity(0.3)
-//               size: 18,
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -212,11 +26,14 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   // ── Form State Internal ──
   int? _selectedCategoryId;
   String _selectedSatuan = 'pcs';
-  final List<String> _satuanList = ['pcs', 'kg', 'liter', 'box', 'pack'];
+  final List<String> _unitList = ['pcs', 'kg', 'liter', 'box', 'pack'];
 
   // ── State Autocomplete FMCG ──
+  // 🔵 Hasil pencarian (filteredFmcg) & keyword SEPENUHNYA dipegang
+  // ProdukController — screen ini cuma menentukan KAPAN dropdown
+  // ditampilkan, bukan APA isinya. Itu sebabnya tidak ada lagi
+  // _suggestions atau filtering manual di sini (dumb UI).
   bool _showSuggestions = false;
-  List<Map<String, dynamic>> _suggestions = [];
   Map<String, dynamic>?
   _selectedFmcgProduct; // Jika tidak null, field Nama & Barcode terkunci
 
@@ -224,15 +41,18 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   void initState() {
     super.initState();
 
+    // iniy controller
     _controller = context.read<ProdukController>();
-    // Pastikan data FMCG sudah dimuat dari SQLite
-    if (_controller.fmcgList.isEmpty) {
-      _controller.loadFmcgDatabase();
-    }
 
-    if (_controller.kategoriList.isEmpty) {
-      _controller.loadDataInit();
-    }
+    // init db
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_controller.fmcgList.isEmpty) {
+        _controller.loadFmcgDatabase();
+      }
+      if (_controller.kategoriList.isEmpty) {
+        _controller.loadDataInit();
+      }
+    });
 
     // Listener untuk Autocomplete Search
     _namaController.addListener(_onSearchChanged);
@@ -254,41 +74,30 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   // =======================================================================
 
   void _onSearchChanged() {
-    final keyword = _namaController.text.trim().toLowerCase();
+    final keyword = _namaController.text.trim();
+    final keywordLower = keyword.toLowerCase();
 
     // Jika user sedang edit/hapus setelah memilih FMCG, buka kunci form
     if (_selectedFmcgProduct != null &&
-        keyword != _selectedFmcgProduct!['name'].toString().toLowerCase()) {
+        keywordLower !=
+            _selectedFmcgProduct!['name'].toString().toLowerCase()) {
       setState(() {
         _selectedFmcgProduct = null;
         _barcodeController.clear();
       });
     }
 
-    if (keyword.isEmpty) {
-      setState(() {
-        _showSuggestions = false;
-        _suggestions = [];
-      });
-      return;
-    }
+    // 🔵 Delegasikan filtering ke controller — sumber kebenaran tunggal
+    // untuk hasil pencarian FMCG ada di ProdukController.filteredFmcg,
+    // sama dengan yang dipakai screen lain (mis. browser FMCG).
+    _controller.updateFmcgSearch(keyword);
 
-    // Hindari trigger pencarian jika text sama dengan FMCG yang sudah dipilih
-    if (_selectedFmcgProduct != null &&
-        keyword == _selectedFmcgProduct!['name'].toString().toLowerCase()) {
-      return;
-    }
-
-    // Filter daftar FMCG dari Controller
-    final list = _controller.fmcgList.where((p) {
-      final name = (p['name'] ?? '').toString().toLowerCase();
-      final barcode = (p['barcode'] ?? '').toString().toLowerCase();
-      return name.contains(keyword) || barcode.contains(keyword);
-    }).toList();
+    final bool sedangCocokDenganFmcgTerpilih =
+        _selectedFmcgProduct != null &&
+        keywordLower == _selectedFmcgProduct!['name'].toString().toLowerCase();
 
     setState(() {
-      _suggestions = list.take(5).toList(); // Ambil 5 teratas
-      _showSuggestions = true;
+      _showSuggestions = keyword.isNotEmpty && !sedangCocokDenganFmcgTerpilih;
     });
   }
 
@@ -299,14 +108,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       FocusScope.of(context).unfocus();
     });
 
-    // 2. LOGIKA DEBUG: Cek apakah flag duplikat terdeteksi
-    debugPrint(
-      "DEBUG: FMCG Data: $fmcg",
-    ); // Cek di console log apakah is_already_exist benar-benar ada dan nilainya 1
-
-    // 3. Jika produk sudah ada di katalog toko, munculkan dialog
+    // 2. Jika produk sudah ada di katalog toko, munculkan dialog
     if (fmcg['is_already_exist'] == 1 || fmcg['is_already_exist'] == true) {
-      debugPrint("DEBUG: Duplikat terdeteksi, memunculkan dialog...");
       _showDuplicateDialog(
         productName: fmcg['existing_product_name'] ?? fmcg['name'] ?? 'Produk',
         productId: fmcg['existing_product_id'] ?? 0,
@@ -314,12 +117,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       return;
     }
 
-    // 4. Jika produk baru, baru lakukan pengisian field
+    // 3. Jika produk baru, baru lakukan pengisian field
     setState(() {
       _selectedFmcgProduct = fmcg;
       _namaController.text = fmcg['name'] ?? '';
       _barcodeController.text = fmcg['barcode']?.toString() ?? '';
-      // ... (lanjutkan set kategori/satuan)
     });
   }
 
@@ -339,26 +141,14 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
 
     final barcode = _barcodeController.text.trim();
 
-    debugPrint("DEBUG: Menjalankan _prosesSimpanProduk");
-    debugPrint(
-      "DEBUG: _selectedFmcgProduct is null: ${_selectedFmcgProduct == null}",
-    );
-    debugPrint("DEBUG: Barcode yang akan dicek: '$barcode'");
-
-    // 💡 SEKARANG: Mau manual atau quick-fill, jika barcodenya ada isinya, WAJIB CEK KE TOKO
+    // Mau manual atau quick-fill, jika barcodenya ada isinya, WAJIB CEK KE TOKO
     if (barcode.isNotEmpty) {
       final checkResult = await _controller.checkDuplicateBarcode(barcode);
       final status = checkResult['status'];
 
-      debugPrint("DEBUG: Hasil checkDuplicateBarcode -> Status: $status");
-
-      // Jika status menyatakan produk sudah ada di katalog tokomu
+      // Jika status menyatakan produk sudah ada di katalog toko
       if (status == 'exist_restock' || status == 'exist_alias_restock') {
         final existingProduct = checkResult['product'];
-        debugPrint(
-          "DEBUG: Duplikat ditemukan! Memunculkan dialog restock untuk ID: ${existingProduct['id']}",
-        );
-
         _showDuplicateDialog(
           productName: existingProduct['name'] ?? 'Produk',
           productId: existingProduct['id'],
@@ -371,42 +161,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     _eksekusiSimpan();
   }
 
-  // void _eksekusiSimpan() async {
-  //   try {
-  //     await widget.controller.tambahProdukFisik(
-  //       name: _namaController.text.trim(),
-  //       sellPrice: double.tryParse(_hargaJualController.text) ?? 0.0,
-  //       purchasePrice: double.tryParse(_hargaModalController.text) ?? 0.0,
-  //       initialStock: double.tryParse(_jumlahStokController.text) ?? 0.0,
-  //       barcode: _barcodeController.text.trim().isNotEmpty
-  //           ? _barcodeController.text.trim()
-  //           : null,
-  //       categoryId: _selectedCategoryId,
-  //       isFmcg: _selectedFmcgProduct != null,
-  //       manufacturer: _selectedFmcgProduct?['manufacturer'],
-  //     );
-
-  //     if (mounted) {
-  //       ScaffoldMessenger.of(context).showSnackBar(
-  //         const SnackBar(
-  //           content: Text('✅ Produk berhasil disimpan'),
-  //           backgroundColor: Colors.green,
-  //         ),
-  //       );
-  //       Navigator.pop(context);
-  //     }
-  //   } catch (e) {
-  //     if (mounted) {
-  //       ScaffoldMessenger.of(context).showSnackBar(
-  //         SnackBar(content: Text('❌ Gagal: $e'), backgroundColor: Colors.red),
-  //       );
-  //     }
-  //   }
-  // }
-
   void _eksekusiSimpan() async {
     try {
-      // 💡 Gunakan int.tryParse dan bersihkan karakter non-angka
       final sellPrice =
           int.tryParse(
             _hargaJualController.text.replaceAll(RegExp(r'[^0-9]'), ''),
@@ -423,19 +179,14 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
           ) ??
           0;
 
-      debugPrint("DEBUG: Mengeksekusi simpan produk baru ke database");
-
       await _controller.tambahProdukFisik(
         name: _namaController.text.trim(),
         sellPrice: sellPrice,
         purchasePrice: purchasePrice,
         initialStock: initialStock,
         unit: _selectedSatuan,
-        barcode: _barcodeController.text.trim().isNotEmpty
-            ? _barcodeController.text.trim()
-            : null,
+        barcode: barcode_atauNull(),
         categoryId: _selectedCategoryId,
-        isFmcg: _selectedFmcgProduct != null,
         manufacturer: _selectedFmcgProduct?['manufacturer'],
       );
 
@@ -449,7 +200,6 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         Navigator.pop(context);
       }
     } catch (e) {
-      debugPrint("DEBUG: Error saat melakukan insert: $e");
       if (mounted) {
         String errorMessage = e.toString();
         if (errorMessage.contains("UNIQUE")) {
@@ -466,20 +216,21 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     }
   }
 
+  String? barcode_atauNull() {
+    final trimmed = _barcodeController.text.trim();
+    return trimmed.isNotEmpty ? trimmed : null;
+  }
+
   void _showDuplicateDialog({
     required String productName,
     required int productId,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return Dialog(
-          backgroundColor: const Color(
-            0xFF2A2A2A,
-          ), // Warna abu gelap sesuai gambar modal
+          backgroundColor: const Color(0xFF2A2A2A),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -518,8 +269,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                       productId,
                     );
 
-                    if (productData == null)
+                    if (productData == null) {
                       return; // Jaga-jaga jika produk terhapus tiba-tiba
+                    }
 
                     // 3. Arahkan ke layar Tambah Batch dengan data yang sudah diolah
                     if (mounted) {
@@ -587,6 +339,14 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, child) {
+        // 🔵 Sumber kebenaran tunggal untuk hasil pencarian FMCG.
+        // Setiap kali controller notifyListeners() (mis. setelah
+        // updateFmcgSearch), builder ini rebuild dan baris ini otomatis
+        // membaca hasil filter terbaru — tidak ada state ganda di screen.
+        final List<Map<String, dynamic>> suggestions = _controller.filteredFmcg
+            .take(5)
+            .toList();
+
         return Scaffold(
           backgroundColor: backgroundColor,
           appBar: AppBar(
@@ -612,10 +372,10 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
             actions: [
               TextButton(
                 onPressed: _prosesSimpanProduk,
-                child: const Text(
+                child: Text(
                   "Simpan",
                   style: TextStyle(
-                    color: Color(0xFF00BFA5),
+                    color: colorScheme.primary,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -631,21 +391,23 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── BANNER BIRU (Jika pilih FMCG) ──
+                  // ── BANNER (Jika pilih FMCG) ──
                   if (isLocked)
                     Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.15),
+                        color: colorScheme.primary.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                        border: Border.all(
+                          color: colorScheme.primary.withOpacity(0.3),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.verified,
-                            color: Colors.blue,
+                            color: colorScheme.primary,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
@@ -653,7 +415,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                             child: Text(
                               "Terhubung dengan Master Data FMCG. Nama dan barcode telah dikunci.",
                               style: TextStyle(
-                                color: Colors.blue.shade200,
+                                color: colorScheme.primary,
                                 fontSize: 12,
                               ),
                             ),
@@ -706,9 +468,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                     size: 18,
                                   )
                                 : IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.qr_code_scanner,
-                                      color: Color(0xFF00BFA5),
+                                      color: colorScheme.primary,
                                     ),
                                     onPressed: _simulasikanScanBarcode,
                                     tooltip: "Scan Barcode",
@@ -735,8 +497,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (_suggestions.isNotEmpty)
-                                  ..._suggestions.map(
+                                if (suggestions.isNotEmpty)
+                                  ...suggestions.map(
                                     (p) => InkWell(
                                       onTap: () => _pilihProdukFmcg(p),
                                       child: Padding(
@@ -779,11 +541,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                     ),
                                   ),
                                   child: Text(
-                                    _suggestions.isNotEmpty
+                                    suggestions.isNotEmpty
                                         ? "💡 Tap salah satu, atau lanjut ketik untuk produk baru"
                                         : "⚠️ Tidak ditemukan di FMCG, akan disimpan sebagai produk baru",
                                     style: TextStyle(
-                                      color: _suggestions.isNotEmpty
+                                      color: suggestions.isNotEmpty
                                           ? colorScheme.primary
                                           : Colors.orangeAccent,
                                       fontSize: 11,
@@ -798,26 +560,25 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                         const SizedBox(height: 16),
 
                         // KATEGORI
-                        // ==========================================
-                        // KATEGORI
-                        // ==========================================
                         _buildLabel(
                           "KATEGORI",
                           isRequired: true,
                           colorScheme: colorScheme,
                         ),
-                        ListenableBuilder(
-                          listenable: _controller,
-                          builder: (context, child) {
-                            // Ambil data dari SQLite via controller
+                        Builder(
+                          builder: (context) {
+                            // Tidak perlu ListenableBuilder kedua di sini —
+                            // sudah ada satu di level Scaffold. kategoriList
+                            // dibaca ulang otomatis tiap rebuild dari sana.
                             final categories = _controller.kategoriList;
 
-                            // 💡 PENJAGA ANTI-CRASH
-                            // Pastikan _selectedCategoryId benar-benar eksis di database lokal sebelum dipasang ke Form
-                            bool isValueValid = categories.any(
+                            // Penjaga anti-crash: pastikan _selectedCategoryId
+                            // benar-benar eksis di database lokal sebelum
+                            // dipasang ke value Dropdown.
+                            final bool isValueValid = categories.any(
                               (kat) => kat['id'] == _selectedCategoryId,
                             );
-                            int? safeCategoryId = isValueValid
+                            final int? safeCategoryId = isValueValid
                                 ? _selectedCategoryId
                                 : null;
 
@@ -839,10 +600,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                     : "-- Pilih kategori --",
                                 colorScheme,
                               ),
-                              // 💡 Menampilkan seluruh kategori dari database
                               items: categories.isEmpty
-                                  ? [
-                                      const DropdownMenuItem<int>(
+                                  ? const [
+                                      DropdownMenuItem<int>(
                                         value: null,
                                         child: Text("Memuat..."),
                                       ),
@@ -854,7 +614,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                       );
                                     }).toList(),
                               onChanged: categories.isEmpty
-                                  ? null // Matikan klik saat data belum masuk
+                                  ? null
                                   : (val) {
                                       setState(() {
                                         _selectedCategoryId = val;
@@ -927,7 +687,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                       "",
                                       colorScheme,
                                     ),
-                                    items: _satuanList.map((String val) {
+                                    items: _unitList.map((String val) {
                                       return DropdownMenuItem(
                                         value: val,
                                         child: Text(val),
@@ -1104,7 +864,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   ElevatedButton(
                     onPressed: _prosesSimpanProduk,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1A1A1A),
+                      backgroundColor: colorScheme.surfaceContainerHighest,
                       foregroundColor: colorScheme.onSurface,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -1199,7 +959,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       filled: true,
       fillColor: isLocked
           ? colorScheme.surface.withOpacity(0.5)
-          : colorScheme.surface, // Warna beda jika terkunci
+          : colorScheme.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       isDense: true,
       suffixIcon: suffixIcon,
@@ -1230,13 +990,13 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     );
   }
 
-  /// Membuat teks dengan highlight kuning ala pencarian Google
+  /// Membuat teks dengan highlight ala pencarian Google
   Widget _buildHighlightedText(
     String text,
     String keyword,
     ColorScheme colorScheme,
   ) {
-    if (keyword.isEmpty)
+    if (keyword.isEmpty) {
       return Text(
         text,
         style: TextStyle(
@@ -1245,6 +1005,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
           fontWeight: FontWeight.bold,
         ),
       );
+    }
 
     final lowerText = text.toLowerCase();
     final lowerKeyword = keyword.toLowerCase();
@@ -1282,7 +1043,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         TextSpan(
           text: text.substring(index, index + keyword.length),
           style: TextStyle(
-            color: Colors.yellowAccent, // Highlight kuning
+            color: Colors.yellowAccent,
             backgroundColor: Colors.yellow.withOpacity(0.2),
             fontSize: 14,
             fontWeight: FontWeight.bold,

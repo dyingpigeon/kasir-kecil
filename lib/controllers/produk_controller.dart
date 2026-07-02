@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/database/database_helper_new.dart';
+import 'package:kasir_kecil/utils/notification_service.dart';
 
 class ProdukController extends ChangeNotifier {
   // =======================================================================
@@ -159,6 +160,8 @@ class ProdukController extends ChangeNotifier {
     _katalogProduk = await DatabaseHelperNew.instance.getProductStockCatalog();
 
     _isLoading = false;
+    await _cekDanKirimNotifStok();
+
     notifyListeners();
   }
 
@@ -351,7 +354,6 @@ class ProdukController extends ChangeNotifier {
     String? barcode,
     int? categoryId,
     String unit = 'pcs',
-    bool isFmcg = false,
     String? manufacturer,
   }) async {
     final db = await DatabaseHelperNew.instance.database;
@@ -874,5 +876,107 @@ class ProdukController extends ChangeNotifier {
 
     final prefix3 = barcode.substring(0, 3);
     return gs1Map[prefix3];
+  }
+
+  /// Cek kondisi stok seluruh produk fisik dan kirim notifikasi
+  /// kalau ada yang di bawah threshold atau habis.
+  ///
+  /// Dipanggil otomatis setelah refreshKatalog() — yaitu setiap kali
+  /// ada perubahan stok (transaksi selesai, restock, koreksi batch).
+  ///
+  /// Setting notif (aktif/tidak) dan threshold dibaca langsung dari DB,
+  /// supaya method ini tidak perlu tahu soal AppSettingController —
+  /// controller tidak boleh import controller lain.
+  Future<void> _cekDanKirimNotifStok() async {
+    // Baca setting notif dan threshold langsung dari app_settings di DB
+    final db = await DatabaseHelperNew.instance.database;
+    final rows = await db.query(
+      'app_settings',
+      where: "key IN (?, ?, ?)",
+      whereArgs: [
+        'notif_low_stock',
+        'notif_out_of_stock',
+        'low_stock_threshold',
+      ],
+    );
+
+    // Konversi hasil query ke Map supaya mudah diakses by key
+    final Map<String, String> settings = {
+      for (final row in rows) row['key'] as String: row['value'] as String,
+    };
+
+    final bool notifLowStockAktif = (settings['notif_low_stock'] ?? '1') == '1';
+    final bool notifOutOfStockAktif =
+        (settings['notif_out_of_stock'] ?? '1') == '1';
+    final int threshold =
+        int.tryParse(settings['low_stock_threshold'] ?? '5') ?? 5;
+
+    // Kalau kedua notif dimatikan, tidak perlu lanjut loop
+    if (!notifLowStockAktif && !notifOutOfStockAktif) return;
+
+    for (final produk in _katalogProduk) {
+      // Lewati produk jasa — tidak punya stok fisik
+      if (produk['type'] == 'service') continue;
+
+      final int stok = (produk['stock_qty'] as num? ?? 0).toInt();
+      final int productId = produk['id'] as int;
+      final String namaProduk = produk['name'] ?? 'Produk';
+      final String satuan = produk['unit'] ?? 'unit';
+
+      if (stok == 0 && notifOutOfStockAktif) {
+        // Cek dulu supaya tidak dobel kirim di hari yang sama
+        final sudahKirim = await _sudahKirimNotifHariIni(
+          type: NotificationType.outOfStock,
+          refId: productId,
+        );
+        if (sudahKirim) continue;
+
+        await NotificationService.instance.tampilkanNotifikasiSegera(
+          id: productId, // tiap produk max 1 notif out_of_stock
+          judul: 'Stok Habis ⚠️',
+          isi: '$namaProduk sudah habis. Segera lakukan restock.',
+          type: NotificationType.outOfStock,
+          refId: productId,
+        );
+        debugPrint("masukkan data ke ke db");
+        ;
+      } else if (stok > 0 && stok <= threshold && notifLowStockAktif) {
+        final sudahKirim = await _sudahKirimNotifHariIni(
+          type: NotificationType.lowStock,
+          refId: productId,
+        );
+        if (sudahKirim) continue;
+
+        await NotificationService.instance.tampilkanNotifikasiSegera(
+          id:
+              productId +
+              10000, // offset supaya id tidak bentrok dengan out_of_stock
+          judul: 'Stok Menipis 📦',
+          isi: '$namaProduk tersisa $stok $satuan. Pertimbangkan restock.',
+          type: NotificationType.lowStock,
+          refId: productId,
+        );
+      }
+    }
+  }
+
+  /// Cek apakah notifikasi dengan [type] + [refId] sudah dikirim hari ini.
+  /// Mencegah notif dobel kalau refreshKatalog() dipanggil berkali-kali
+  /// dalam satu hari (mis. user transaksi beberapa kali).
+  Future<bool> _sudahKirimNotifHariIni({
+    required NotificationType type,
+    required int refId,
+  }) async {
+    final db = await DatabaseHelperNew.instance.database;
+    final hariIni = DateTime.now().toLocal().toString().substring(0, 10);
+
+    final result = await db.query(
+      'notification_logs',
+      where: "type = ? AND ref_id = ? AND created_at LIKE ?",
+      whereArgs: [type.dbValue, refId, '$hariIni%'],
+      limit: 1,
+    );
+    debugPrint("lagi cek");
+    return result.isNotEmpty;
   }
 }

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:kasir_kecil/screens/setting/notifcation_screen.dart';
+import 'package:provider/provider.dart';
 import 'package:kasir_kecil/utils/printer_manager.dart';
 import 'package:kasir_kecil/widgets/card.dart';
-import 'package:kasir_kecil/widgets/header.dart'; // 🔴 Import CustomHeader kamu
+import 'package:kasir_kecil/widgets/header.dart';
+import 'package:kasir_kecil/controllers/app_setting_controller.dart'; // Sesuaikan path ini
 import 'printer_screen.dart';
 import 'backup_data_screen.dart';
+
+import 'package:kasir_kecil/utils/notification_service.dart';
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -15,10 +20,19 @@ class SettingScreen extends StatefulWidget {
 class _SettingScreenState extends State<SettingScreen> {
   bool _isPrinterConnected = false;
 
+  // 💡 Deklarasi controller menggunakan late final
+  late final AppSettingController _settingController;
+
   @override
   void initState() {
     super.initState();
     _checkPrinterStatus();
+
+    // 💡 Inisialisasi data sesuai pola yang kamu inginkan
+    _settingController = context.read<AppSettingController>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _settingController.loadAllSettings();
+    });
   }
 
   void _checkPrinterStatus() {
@@ -47,8 +61,7 @@ class _SettingScreenState extends State<SettingScreen> {
               ),
               child: CustomHeader(
                 title: "Setting",
-                subtitle:
-                    "Preferensi & konfigurasi aplikasi", // Bisa disesuaikan statis/dinamis
+                subtitle: "Preferensi & konfigurasi aplikasi",
                 actionButton: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -68,115 +81,213 @@ class _SettingScreenState extends State<SettingScreen> {
             // ZONA UTAMA: DAFTAR PENGATURAN (SCROLLABLE)
             // ==========================================
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 12.0,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // MENGGUNAKAN BASE CARD UNTUK PROFIL
-                    BaseProductCard(
-                      title: 'Muhammad Farhan',
-                      subtitle: 'farhan@gmail.com',
-                      leadingIcon:
-                          Icons.account_circle_outlined, // 💡 Tambahkan ini
-                      leadingIconColor: colorScheme.primary, // 💡 Tambahkan ini
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                      ),
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 24),
+              // 💡 Menggunakan Consumer untuk mendengarkan perubahan data secara spesifik
+              child: Consumer<AppSettingController>(
+                builder: (context, controller, child) {
+                  if (controller.isLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                    _buildSectionTitle('TOKO', colorScheme),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.storefront,
-                      title: 'Profil toko',
-                      subtitle: 'Nama, alamat, logo struk',
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 24),
+                  final hasGoogleAccount =
+                      controller.googleAccountEmail.isNotEmpty;
+                  final profileTitle = hasGoogleAccount
+                      ? controller.googleAccountName
+                      : 'Belum Terhubung';
+                  final profileSubtitle = hasGoogleAccount
+                      ? controller.googleAccountEmail
+                      : 'Ketuk untuk sinkronisasi akun Google';
 
-                    _buildSectionTitle('KEAMANAN & DATA', colorScheme),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.lock_outline,
-                      title: 'Keamanan',
-                      subtitle: 'App lock, timeout, log aktivitas',
-                      onTap: () {},
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 12.0,
                     ),
-                    const SizedBox(height: 6),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.notifications_none,
-                      title: 'Notifikasi',
-                      subtitle: 'Stok rendah, tutup buku',
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 6),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.cloud_upload_outlined,
-                      title: 'Backup & data',
-                      subtitle: 'Jadwal backup, riwayat Cloud',
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const BackupDataScreen(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BaseProductCard(
+                          title: profileTitle,
+                          subtitle: profileSubtitle,
+                          leadingIcon: Icons.account_circle_outlined,
+                          leadingIconColor: hasGoogleAccount
+                              ? colorScheme.primary
+                              : colorScheme.error,
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            color: colorScheme.onSurfaceVariant.withOpacity(
+                              0.5,
+                            ),
                           ),
-                        );
-                        _checkPrinterStatus();
-                      },
-                    ),
-                    const SizedBox(height: 24),
-
-                    _buildSectionTitle('PERANGKAT', colorScheme),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.print_outlined,
-                      title: 'Printer',
-                      subtitle: _isPrinterConnected
-                          ? 'Printer Kasir 58mm - terhubung'
-                          : 'Belum terhubung',
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PrinterScreen(),
-                          ),
-                        );
-                        _checkPrinterStatus();
-                      },
-                    ),
-                    const SizedBox(height: 24),
-
-                    _buildSectionTitle('APLIKASI', colorScheme),
-                    _buildSettingTile(
-                      colorScheme: colorScheme,
-                      icon: Icons.tune,
-                      title: 'Preferensi aplikasi',
-                      subtitle: 'Format tanggal & waktu',
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 40),
-
-                    Center(
-                      child: Text(
-                        'Kasir Digital Padeharang - v1.0.0',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                          fontSize: 12,
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const BackupDataScreen(),
+                              ),
+                            );
+                            _checkPrinterStatus();
+                          },
                         ),
-                      ),
+                        const SizedBox(height: 24),
+
+                        _buildSectionTitle('TOKO', colorScheme),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.storefront,
+                          title: 'Profil toko',
+                          subtitle: controller.storeName,
+                          onTap: () {},
+                        ),
+                        const SizedBox(height: 24),
+
+                        _buildSectionTitle('KEAMANAN & DATA', colorScheme),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.lock_outline,
+                          title: 'Keamanan',
+                          subtitle: controller.appLockEnabled
+                              ? 'App Lock Aktif (${controller.appLockTimeoutMins} m)'
+                              : 'App lock, timeout, log aktivitas',
+                          onTap: () {},
+                        ),
+                        const SizedBox(height: 6),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.notifications_none,
+                          title: 'Notifikasi',
+                          subtitle:
+                              'Stok rendah (<${controller.lowStockThreshold}), tutup buku (${controller.notifClosingTime})',
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => NotificationScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.cloud_upload_outlined,
+                          title: 'Backup & data',
+                          subtitle:
+                              'Frekuensi: ${controller.backupFrequency}x sehari (${controller.backupTime1} & ${controller.backupTime2})',
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const BackupDataScreen(),
+                              ),
+                            );
+                            _checkPrinterStatus();
+                          },
+                        ),
+                        const SizedBox(height: 24),
+
+                        _buildSectionTitle('PERANGKAT', colorScheme),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.print_outlined,
+                          title: 'Printer',
+                          subtitle: _isPrinterConnected
+                              ? 'Printer Kasir 58mm - terhubung'
+                              : 'Belum terhubung',
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const PrinterScreen(),
+                              ),
+                            );
+                            _checkPrinterStatus();
+                          },
+                        ),
+                        const SizedBox(height: 24),
+
+                        _buildSectionTitle('APLIKASI', colorScheme),
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.tune,
+                          title: 'Preferensi aplikasi',
+                          subtitle:
+                              'Format: ${controller.dateFormat} | Mata Uang: ${controller.currencySymbol}',
+                          onTap: () {},
+                        ),
+                        const SizedBox(height: 40),
+
+                        Center(
+                          child: Text(
+                            'Kasir Digital ${controller.storeName} - v1.0.0',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant.withOpacity(
+                                0.5,
+                              ),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        ElevatedButton(
+                          onPressed: () async {
+                            final granted = await NotificationService.instance
+                                .mintaIzinNotifikasi();
+                            if (!granted) return;
+
+                            final targetMenit = DateTime.now().add(
+                              const Duration(minutes: 1),
+                            );
+                            await NotificationService.instance
+                                .jadwalkanNotifikasiHarian(
+                                  id: 888,
+                                  judul: 'Waktunya Tutup Buku 📊',
+                                  isi: 'Jangan lupa rekap transaksi hari ini.',
+                                  jam: targetMenit.hour,
+                                  menit: targetMenit.minute,
+                                  type: NotificationType.closingReminder,
+                                );
+
+                            // Cek langsung apakah log sudah masuk
+                            final riwayat = await NotificationService.instance
+                                .getRiwayatNotifikasi();
+                            print("📋 Total log sekarang: ${riwayat.length}");
+                            for (final r in riwayat) {
+                              print(
+                                "  - ${r['title']}: ${r['message']} (${r['created_at']})",
+                              );
+                            }
+                          },
+                          child: const Text("Tes Jadwal + Cek Log"),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final sekarang = DateTime.now();
+                            final targetMenit = sekarang.add(
+                              const Duration(minutes: 1),
+                            );
+
+                            await NotificationService.instance
+                                .jadwalkanNotifikasiHarian(
+                                  id: 888,
+                                  judul: 'Tes Reminder Terjadwal',
+                                  isi:
+                                      'Ini notifikasi yang dijadwalkan 1 menit dari sekarang.',
+                                  jam: targetMenit.hour,
+                                  menit: targetMenit.minute,
+                                  type: NotificationType.closingReminder,
+                                );
+                            print(
+                              "✅ Jadwal dipasang untuk ${targetMenit.hour}:${targetMenit.minute}",
+                            );
+                          },
+                          child: const Text("Tes Jadwal (1 menit lagi)"),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ],

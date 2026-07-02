@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:kasir_kecil/screens/produk/produk_edit_screen.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'dart:math' as math;
 
 class ProdukDetailScreen extends StatefulWidget {
   final int productId;
-  final ProdukController controller;
 
-  const ProdukDetailScreen({
-    super.key,
-    required this.productId,
-    required this.controller,
-  });
+  const ProdukDetailScreen({super.key, required this.productId});
 
   @override
   State<ProdukDetailScreen> createState() => _ProdukDetailScreenState();
@@ -20,13 +17,21 @@ class ProdukDetailScreen extends StatefulWidget {
 class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  late final ProdukController _produkController;
 
   @override
   void initState() {
     super.initState();
+
+    // init controller
+    _produkController = context.read<ProdukController>();
+
+    // init tab controller
     _tabController = TabController(length: 2, vsync: this);
+
+    // init product detail
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.controller.loadProductDetails(widget.productId);
+      _produkController.loadProductDetails(widget.productId);
     });
   }
 
@@ -44,16 +49,16 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     final primaryColor = colorScheme.primary;
 
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: _produkController,
       builder: (context, child) {
-        if (widget.controller.isLoading) {
+        if (_produkController.isLoading) {
           return Scaffold(
             backgroundColor: backgroundColor,
             body: Center(child: CircularProgressIndicator(color: primaryColor)),
           );
         }
 
-        final product = widget.controller.selectedProduct;
+        final product = _produkController.selectedProduct;
         if (product == null || product.isEmpty) {
           return Scaffold(
             backgroundColor: backgroundColor,
@@ -77,7 +82,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
         final bool isJasa = product['type'] == 'service';
 
         final List<Map<String, dynamic>> activeBatchesList =
-            widget.controller.activeBatches;
+            _produkController.activeBatches;
         final int totalStock = isJasa
             ? 999
             : activeBatchesList.fold<int>(
@@ -130,7 +135,15 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             centerTitle: true,
             actions: [
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          EditProdukScreen(productId: widget.productId),
+                    ),
+                  );
+                },
                 child: Text(
                   "Edit",
                   style: TextStyle(color: primaryColor, fontSize: 16),
@@ -709,7 +722,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     String productBarcode,
     ColorScheme colorScheme,
   ) {
-    final List<Map<String, dynamic>> notesList = widget.controller.productNotes;
+    final List<Map<String, dynamic>> notesList = _produkController.productNotes;
     final String productTypeLabel = product['type'] == 'service'
         ? "Jasa / Layanan"
         : "Produk fisik";

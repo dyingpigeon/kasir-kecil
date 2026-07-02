@@ -46,20 +46,20 @@ class GoogleDriveService {
     }
   }
 
-  static Future<GoogleSignInAccount?> cekLoginSenyap() async {
-    try {
-      await _ensureInitialized();
-      final account = await _googleSignIn.attemptLightweightAuthentication();
-      if (account != null) {
-        await account.authorizationClient.authorizeScopes(_scopes);
-        currentUser = account;
-        print("Sesi login senyap ditemukan: ${account.email}");
+    static Future<GoogleSignInAccount?> cekLoginSenyap() async {
+      try {
+        await _ensureInitialized();
+        final account = await _googleSignIn.attemptLightweightAuthentication();
+        if (account != null) {
+          await account.authorizationClient.authorizeScopes(_scopes);
+          currentUser = account;
+          print("Sesi login senyap ditemukan: ${account.email}");
+        }
+        return account;
+      } catch (e) {
+        return null;
       }
-      return account;
-    } catch (e) {
-      return null;
     }
-  }
 
   /// 🔴 FUNGSI UPLOAD: Menembak file database langsung ke Hidden Folder AppData Google Drive
   /// FUNGSI UPLOAD: Menembak file database langsung ke Hidden Folder AppData Google Drive

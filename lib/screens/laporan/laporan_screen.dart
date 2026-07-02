@@ -85,7 +85,6 @@ class _LaporanScreenState extends State<LaporanScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = colorScheme.surface;
 
     return Scaffold(
       // backgroundColor: backgroundColor,
