@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/date_symbol_data_local.dart'; // 👈 TAMBAHKAN INI
+import 'package:intl/intl.dart'; // 👈 TAMBAHKAN INI
 
-import 'package:kasir_kecil/utils/notification_service.dart'; // 👈 cukup ini
-
+import 'package:kasir_kecil/utils/notification_service.dart';
 import 'package:kasir_kecil/utils/theme_data.dart';
 import 'package:kasir_kecil/screens/main_navigation.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
@@ -12,6 +13,11 @@ import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 💡 Inisialisasi locale Indonesia untuk DateFormat
+  await initializeDateFormatting('id_ID', null);
+  Intl.defaultLocale = 'id_ID';
+
   await NotificationService.instance.init();
 
   runApp(
@@ -39,6 +45,6 @@ class MyApp extends StatelessWidget {
       darkTheme: MyTheme.DarkTheme,
       themeMode: ThemeMode.system,
       home: const MainNavigation(),
-    );
+    );  
   }
 }

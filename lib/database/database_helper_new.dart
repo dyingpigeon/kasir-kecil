@@ -253,7 +253,7 @@ class DatabaseHelperNew {
         product_id    INTEGER NOT NULL,
         batch_id      INTEGER NOT NULL,
         loss_type     TEXT    NOT NULL
-                              CHECK (loss_type IN ('expired','damaged','stolen','lost','unknown')),
+                              CHECK (loss_type IN ('audit','expired','damaged','stolen','lost','unknown')),
         qty_lost      INTEGER NOT NULL,
         modal_per_unit INTEGER NOT NULL,
         total_loss    INTEGER NOT NULL,

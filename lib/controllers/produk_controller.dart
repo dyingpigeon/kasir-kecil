@@ -26,6 +26,10 @@ class ProdukController extends ChangeNotifier {
   List<Map<String, dynamic>> _correctionLogs = [];
   List<Map<String, dynamic>> _fmcgList = [];
 
+  int? _activeAuditId;
+  List<Map<String, dynamic>> _activeAuditItems = [];
+  Map<String, dynamic>? _currentAuditItem;
+
   // =======================================================================
   // 2. PUBLIC GETTERS (READ-ONLY)
   // =======================================================================
@@ -50,6 +54,11 @@ class ProdukController extends ChangeNotifier {
   List<Map<String, dynamic>> get correctionLogs =>
       List.unmodifiable(_correctionLogs);
   List<Map<String, dynamic>> get fmcgList => List.unmodifiable(_fmcgList);
+
+  int? get activeAuditId => _activeAuditId;
+  List<Map<String, dynamic>> get activeAuditItems =>
+      List.unmodifiable(_activeAuditItems);
+  Map<String, dynamic>? get currentAuditItem => _currentAuditItem;
 
   // =======================================================================
   // 3. COMPUTED STATE (GETTERS BERBASIS LOGIKA)
@@ -725,6 +734,11 @@ class ProdukController extends ChangeNotifier {
   // =======================================================================
 
   Future<int> mulaiAuditSesi() async {
+    // Batalkan audit lama kalau ada
+    if (_activeAuditId != null) {
+      await batalkanAudit(_activeAuditId!);
+    }
+
     final db = await DatabaseHelperNew.instance.database;
 
     final produkFisik = await db.query(
@@ -733,7 +747,7 @@ class ProdukController extends ChangeNotifier {
       whereArgs: ['physical'],
     );
 
-    int auditId = await db.insert('audit_sessions', {
+    _activeAuditId = await db.insert('audit_sessions', {
       'started_at': DateTime.now().toLocal().toString(),
       'status': 'in_progress',
       'total_products': produkFisik.length,
@@ -744,10 +758,10 @@ class ProdukController extends ChangeNotifier {
         'SELECT COALESCE(SUM(qty_remaining), 0) as total FROM stock_batches WHERE product_id = ?',
         [produk['id']],
       );
-      double qtySystem = (batchData.first['total'] as num?)?.toDouble() ?? 0.0;
+      int qtySystem = (batchData.first['total'] as num?)?.toInt() ?? 0;
 
       await db.insert('audit_items', {
-        'audit_id': auditId,
+        'audit_id': _activeAuditId,
         'product_id': produk['id'],
         'qty_system': qtySystem,
         'status': 'pending',
@@ -755,8 +769,9 @@ class ProdukController extends ChangeNotifier {
       });
     }
 
+    _activeAuditItems = await loadAuditItems(_activeAuditId!);
     notifyListeners();
-    return auditId;
+    return _activeAuditId!;
   }
 
   Future<void> submitAuditItem({
@@ -783,12 +798,17 @@ class ProdukController extends ChangeNotifier {
 
     await db.rawUpdate(
       '''
-      UPDATE audit_sessions 
-      SET total_checked = total_checked + 1, total_discrepancy = total_discrepancy + ?
-      WHERE id = ?
+    UPDATE audit_sessions 
+    SET total_checked = total_checked + 1, total_discrepancy = total_discrepancy + ?
+    WHERE id = ?
     ''',
       [diff != 0 ? 1 : 0, auditId],
     );
+
+    // Refresh state
+    if (_activeAuditId != null) {
+      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+    }
 
     notifyListeners();
   }
@@ -798,16 +818,24 @@ class ProdukController extends ChangeNotifier {
     required int auditItemId,
   }) async {
     final db = await DatabaseHelperNew.instance.database;
+
     await db.update(
       'audit_items',
       {'status': 'skipped', 'resolved': 1},
       where: 'id = ?',
       whereArgs: [auditItemId],
     );
+
     await db.rawUpdate(
       'UPDATE audit_sessions SET total_skipped = total_skipped + 1 WHERE id = ?',
       [auditId],
     );
+
+    // Refresh state
+    if (_activeAuditId != null) {
+      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+    }
+
     notifyListeners();
   }
 
@@ -830,6 +858,10 @@ class ProdukController extends ChangeNotifier {
       where: 'id = ?',
       whereArgs: [auditId],
     );
+
+    _activeAuditId = null;
+    _activeAuditItems = [];
+    _currentAuditItem = null;
 
     await refreshKatalog();
     notifyListeners();
@@ -855,6 +887,232 @@ class ProdukController extends ChangeNotifier {
       where: "status != 'in_progress'",
       orderBy: 'started_at DESC',
     );
+  }
+
+  Map<String, dynamic> get auditProgress {
+    if (_activeAuditItems.isEmpty) {
+      return {
+        'total': 0,
+        'checked': 0,
+        'skipped': 0,
+        'pending': 0,
+        'percentage': 0.0,
+        'isComplete': false,
+      };
+    }
+
+    final total = _activeAuditItems.length;
+    final checked = _activeAuditItems
+        .where(
+          (item) => item['status'] == 'checked' || item['status'] == 'skipped',
+        )
+        .length;
+    final skipped = _activeAuditItems
+        .where((item) => item['status'] == 'skipped')
+        .length;
+    final pending = total - checked;
+
+    return {
+      'total': total,
+      'checked': checked,
+      'skipped': skipped,
+      'pending': pending,
+      'percentage': total > 0 ? checked / total : 0.0,
+      'isComplete': pending == 0,
+    };
+  }
+
+  // Cek apakah ada audit yang sedang berjalan
+  Future<bool> cekAuditBerjalan() async {
+    final db = await DatabaseHelperNew.instance.database;
+
+    final result = await db.query(
+      'audit_sessions',
+      where: 'status = ?',
+      whereArgs: ['in_progress'],
+      orderBy: 'started_at DESC',
+      limit: 1,
+    );
+
+    if (result.isNotEmpty) {
+      _activeAuditId = result.first['id'] as int;
+      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      notifyListeners();
+      return true;
+    }
+
+    return false;
+  }
+
+  // Resume audit yang sedang berjalan
+  Future<void> resumeAudit() async {
+    if (_activeAuditId != null) {
+      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      notifyListeners();
+    }
+  }
+
+  // Batalkan audit
+  Future<void> batalkanAudit(int auditId) async {
+    final db = await DatabaseHelperNew.instance.database;
+
+    await db.update(
+      'audit_sessions',
+      {
+        'status': 'cancelled',
+        'finished_at': DateTime.now().toLocal().toString(),
+      },
+      where: 'id = ?',
+      whereArgs: [auditId],
+    );
+
+    _activeAuditId = null;
+    _activeAuditItems = [];
+    _currentAuditItem = null;
+    notifyListeners();
+  }
+
+  /// Resolusi selisih audit — potong/tambah stok sesuai hasil hitung fisik.
+  ///
+  /// Selisih KURANG (qtyDiff < 0): loop batch FIFO, potong sampai terpenuhi,
+  /// insert loss_logs per batch. Alasan wajib diisi.
+  ///
+  /// Selisih LEBIH (qtyDiff > 0): tambah qty_remaining ke batch paling baru,
+  /// insert correction_logs. Alasan opsional.
+  Future<void> resolusiSelisihAudit({
+    required int auditId,
+    required int auditItemId,
+    required int productId,
+    required double qtyDiff,
+    String? alasan,
+  }) async {
+    assert(qtyDiff != 0, 'qtyDiff tidak boleh 0');
+    if (qtyDiff < 0) {
+      assert(
+        alasan != null && alasan.trim().isNotEmpty,
+        'Alasan wajib diisi untuk selisih kurang',
+      );
+    }
+
+    final db = await DatabaseHelperNew.instance.database;
+    final now = DateTime.now().toLocal().toString();
+
+    await db.transaction((txn) async {
+      if (qtyDiff < 0) {
+        // ── SELISIH KURANG: potong FIFO ──────────────────────────────
+        int sisaYangHarusDipotong = qtyDiff.abs().toInt();
+
+        final batches = await txn.query(
+          'stock_batches',
+          where: 'product_id = ? AND qty_remaining > 0',
+          whereArgs: [productId],
+          orderBy: 'received_at ASC',
+        );
+
+        for (final batch in batches) {
+          if (sisaYangHarusDipotong <= 0) break;
+
+          final batchId = batch['id'] as int;
+          final qtyRemaining = (batch['qty_remaining'] as num).toInt();
+          final modalPerUnit = (batch['purchase_price'] as num).toInt();
+
+          final int qtyPotong = sisaYangHarusDipotong <= qtyRemaining
+              ? sisaYangHarusDipotong
+              : qtyRemaining;
+
+          await txn.rawUpdate(
+            'UPDATE stock_batches SET qty_remaining = qty_remaining - ?, updated_at = ? WHERE id = ?',
+            [qtyPotong, now, batchId],
+          );
+
+          await txn.insert('loss_logs', {
+            'product_id': productId,
+            'batch_id': batchId,
+            'loss_type': 'audit',
+            'qty_lost': qtyPotong,
+            'modal_per_unit': modalPerUnit,
+            'total_loss': qtyPotong * modalPerUnit,
+            'incident_date': now,
+            'note': alasan,
+            'source': 'audit',
+            'audit_id': auditId,
+          });
+
+          sisaYangHarusDipotong -= qtyPotong;
+        }
+      } else {
+        // ── SELISIH LEBIH: tambah ke batch paling baru ───────────────
+        final int qtyTambah = qtyDiff.toInt();
+
+        final batches = await txn.query(
+          'stock_batches',
+          where: 'product_id = ? AND qty_remaining > 0',
+          whereArgs: [productId],
+          orderBy: 'received_at DESC',
+          limit: 1,
+        );
+
+        if (batches.isEmpty) {
+          await txn.insert('stock_batches', {
+            'product_id': productId,
+            'purchase_price': 0,
+            'qty_initial': qtyTambah,
+            'qty_remaining': qtyTambah,
+            'received_at': now,
+            'note': alasan ?? 'Koreksi audit — stok lebih',
+          });
+        } else {
+          final batchId = batches.first['id'] as int;
+          final qtySebelum = (batches.first['qty_remaining'] as num).toInt();
+
+          await txn.rawUpdate(
+            'UPDATE stock_batches SET qty_remaining = qty_remaining + ?, updated_at = ? WHERE id = ?',
+            [qtyTambah, now, batchId],
+          );
+
+          await txn.insert('correction_logs', {
+            'batch_id': batchId,
+            'product_id': productId,
+            'qty_before': qtySebelum,
+            'qty_after': qtySebelum + qtyTambah,
+            'qty_diff': qtyTambah,
+            'reason': alasan ?? 'Koreksi audit — stok lebih',
+          });
+        }
+      }
+
+      await txn.update(
+        'audit_items',
+        {'resolved': 1},
+        where: 'id = ?',
+        whereArgs: [auditItemId],
+      );
+    });
+
+    if (_activeAuditId != null) {
+      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+    }
+    await refreshKatalog();
+    notifyListeners();
+  }
+
+  // Set current audit item (untuk detail view)
+  void setCurrentAuditItem(int auditItemId) {
+    try {
+      _currentAuditItem = _activeAuditItems.firstWhere(
+        (item) => item['id'] == auditItemId,
+      );
+      notifyListeners();
+    } catch (_) {
+      _currentAuditItem = null;
+      notifyListeners();
+    }
+  }
+
+  // Clear current audit item
+  void clearCurrentAuditItem() {
+    _currentAuditItem = null;
+    notifyListeners();
   }
 
   // =======================================================================
