@@ -24,7 +24,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
     super.initState();
     _produkController = context.read<ProdukController>();
     _produkController.setCurrentAuditItem(widget.auditItemId);
-    // Guard: kalau item tidak ditemukan, screen akan pop sendiri
+
     final item = _produkController.currentAuditItem;
     if (item == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -72,6 +72,9 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
 
     setState(() => _isSubmitting = true);
 
+    // Ambil colorScheme untuk SnackBar
+    final colorScheme = Theme.of(context).colorScheme;
+
     try {
       await _produkController.submitAuditItem(
         auditId: _produkController.activeAuditId!,
@@ -82,14 +85,18 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
       );
 
       if (mounted) {
+        final selisih = _selisih;
+        final bool isMatch = selisih != null && selisih == 0;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _selisih == 0
+              isMatch
                   ? '✅ Stok sesuai, data tersimpan'
-                  : '⚠️ Selisih ${_selisih! > 0 ? "+" : ""}${_selisih!.toInt()} $_unit tercatat',
+                  : '⚠️ Selisih ${selisih! > 0 ? "+" : ""}${selisih.toInt()} $_unit tercatat',
             ),
-            backgroundColor: _selisih == 0 ? Colors.green : Colors.orange,
+            backgroundColor: isMatch
+                ? colorScheme.primary
+                : colorScheme.tertiary,
             duration: const Duration(seconds: 2),
           ),
         );
@@ -100,7 +107,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Gagal menyimpan: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: colorScheme.error,
           ),
         );
       }
@@ -114,6 +121,8 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
 
     setState(() => _isSubmitting = true);
 
+    final colorScheme = Theme.of(context).colorScheme;
+
     try {
       await _produkController.lewatiAuditItem(
         auditId: _produkController.activeAuditId!,
@@ -122,9 +131,10 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Produk dilewati'),
-            duration: Duration(seconds: 1),
+          SnackBar(
+            content: const Text('Produk dilewati'),
+            backgroundColor: colorScheme.surfaceContainerHighest,
+            duration: const Duration(seconds: 1),
           ),
         );
         Navigator.pop(context);
@@ -132,7 +142,10 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Gagal: $e'),
+            backgroundColor: colorScheme.error,
+          ),
         );
       }
     } finally {
@@ -143,6 +156,43 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    // Warna untuk status saat dicek atau dilewati
+    Color statusBgColor;
+    Color statusBorderColor;
+    Color statusIconColor;
+    IconData statusIcon;
+    String statusText;
+
+    if (_isChecked) {
+      if (_selisih == 0) {
+        statusBgColor = colorScheme.primaryContainer.withOpacity(0.3);
+        statusBorderColor = colorScheme.primary;
+        statusIconColor = colorScheme.primary;
+        statusIcon = Icons.check_circle;
+        statusText = 'Sudah dicek - Stok sesuai';
+      } else {
+        statusBgColor = colorScheme.tertiaryContainer.withOpacity(0.4);
+        statusBorderColor = colorScheme.tertiary;
+        statusIconColor = colorScheme.tertiary;
+        statusIcon = Icons.warning_amber_rounded;
+        statusText =
+            'Sudah dicek - Selisih ${_selisih! > 0 ? "+" : ""}${_selisih!.toInt()} $_unit';
+      }
+    } else if (_isSkipped) {
+      statusBgColor = colorScheme.surfaceContainerHighest;
+      statusBorderColor = colorScheme.outline;
+      statusIconColor = colorScheme.onSurfaceVariant;
+      statusIcon = Icons.skip_next;
+      statusText = 'Produk ini dilewati';
+    } else {
+      // pending, tidak ditampilkan
+      statusBgColor = Colors.transparent;
+      statusBorderColor = Colors.transparent;
+      statusIconColor = Colors.transparent;
+      statusIcon = Icons.circle;
+      statusText = '';
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -182,50 +232,21 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 20),
                   decoration: BoxDecoration(
-                    color: _isChecked
-                        ? (_selisih == 0
-                              ? Colors.green.shade50
-                              : Colors.orange.shade50)
-                        : Colors.grey.shade50,
+                    color: statusBgColor,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _isChecked
-                          ? (_selisih == 0
-                                ? Colors.green.shade200
-                                : Colors.orange.shade200)
-                          : Colors.grey.shade300,
-                    ),
+                    border: Border.all(color: statusBorderColor),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        _isChecked
-                            ? (_selisih == 0
-                                  ? Icons.check_circle
-                                  : Icons.warning_amber_rounded)
-                            : Icons.skip_next,
-                        color: _isChecked
-                            ? (_selisih == 0
-                                  ? Colors.green.shade700
-                                  : Colors.orange.shade700)
-                            : Colors.grey.shade600,
-                      ),
+                      Icon(statusIcon, color: statusIconColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _isChecked
-                              ? (_selisih == 0
-                                    ? 'Sudah dicek - Stok sesuai'
-                                    : 'Sudah dicek - Selisih ${_selisih! > 0 ? "+" : ""}${_selisih!.toInt()} $_unit')
-                              : 'Produk ini dilewati',
+                          statusText,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: _isChecked
-                                ? (_selisih == 0
-                                      ? Colors.green.shade700
-                                      : Colors.orange.shade700)
-                                : Colors.grey.shade600,
+                            color: statusIconColor,
                           ),
                         ),
                       ),
@@ -300,7 +321,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                       fontSize: 28,
                                       fontWeight: FontWeight.bold,
                                       color: _selisih != null && _selisih != 0
-                                          ? Colors.orange.shade700
+                                          ? colorScheme.tertiary
                                           : colorScheme.primary,
                                     ),
                                     inputFormatters: [
@@ -318,7 +339,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                         borderSide: BorderSide(
                                           color:
                                               _selisih != null && _selisih != 0
-                                              ? Colors.orange.shade400
+                                              ? colorScheme.tertiary
                                               : colorScheme.outline,
                                         ),
                                       ),
@@ -353,9 +374,11 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
+                            color: colorScheme.tertiaryContainer.withOpacity(
+                              0.4,
+                            ),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.orange.shade200),
+                            border: Border.all(color: colorScheme.tertiary),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -364,7 +387,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                 _selisih! < 0
                                     ? Icons.trending_down
                                     : Icons.trending_up,
-                                color: Colors.orange.shade700,
+                                color: colorScheme.tertiary,
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
@@ -373,7 +396,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade700,
+                                  color: colorScheme.tertiary,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -381,7 +404,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                 _selisih! < 0 ? '⚠️ Kurang' : '📦 Lebih',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.orange.shade600,
+                                  color: colorScheme.tertiary,
                                 ),
                               ),
                             ],
@@ -398,16 +421,18 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.green.shade50,
+                            color: colorScheme.primaryContainer.withOpacity(
+                              0.3,
+                            ),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.green.shade200),
+                            border: Border.all(color: colorScheme.primary),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
                                 Icons.check_circle_outline,
-                                color: Colors.green.shade700,
+                                color: colorScheme.primary,
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
@@ -416,7 +441,7 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.green.shade700,
+                                  color: colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -456,12 +481,14 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                           ? null
                           : _simpanDanKembali,
                       icon: _isSubmitting
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: _isChecked
+                                    ? colorScheme.onTertiary
+                                    : colorScheme.onPrimary,
                               ),
                             )
                           : Icon(_isChecked ? Icons.check : Icons.save),
@@ -473,7 +500,9 @@ class _AuditDetailScreenState extends State<AuditDetailScreen> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        backgroundColor: _isChecked ? Colors.orange : null,
+                        backgroundColor: _isChecked
+                            ? colorScheme.tertiary
+                            : null, // null = default primary
                       ),
                     ),
                   ),

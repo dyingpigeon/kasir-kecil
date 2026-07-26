@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 // global widgets
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart';
+import '../../widgets/scanner_widget.dart';
+
 
 // local widgets and screens
 import 'produk_detail_screen.dart';
@@ -23,6 +25,8 @@ class ProdukListScreen extends StatefulWidget {
 class _ProdukListScreen extends State<ProdukListScreen> {
   late final ProdukController _produkController;
 
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +40,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -45,41 +50,40 @@ class _ProdukListScreen extends State<ProdukListScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _produkController,
-          builder: (context, child) {
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(
-                    left: 16.0,
-                    right: 16.0,
-                    top: 8.0,
-                    bottom: 4.0,
-                  ),
-                  child: CustomHeader(
-                    title: "Produk",
-                    subtitle: "248 produk tersedia",
-                    actionButton: IconButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => TambahProdukScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add),
-                    ),
+    return SafeArea(
+      // bottom: false,
+      child: ListenableBuilder(
+        listenable: _produkController,
+        builder: (context, child) {
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: 16.0,
+                  right: 16.0,
+                  top: 8.0,
+                  bottom: 4.0,
+                ),
+                child: CustomHeader(
+                  title: "Produk",
+                  subtitle: "248 produk tersedia",
+                  actionButton: IconButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => TambahProdukScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add),
                   ),
                 ),
-                Expanded(child: _buildKatalogProduk(colorScheme)),
-              ],
-            );
-          },
-        ),
+              ),
+              Expanded(child: _buildKatalogProduk(colorScheme)),
+            ],
+          );
+        },
       ),
     );
   }
@@ -92,6 +96,9 @@ class _ProdukListScreen extends State<ProdukListScreen> {
         // ==========================================
         // 1. SEARCH BAR & KAMERA TOGGLE (Sekarang ikut ter-scroll)
         // ==========================================
+        // ==========================================
+        // 1. SEARCH BAR & KAMERA TOGGLE
+        // ==========================================
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -100,42 +107,33 @@ class _ProdukListScreen extends State<ProdukListScreen> {
             ),
             child: Row(
               children: [
-                // ==========================================
-                // TEXTFIELD (DIBUAT SANGAT RAMPING & PENDEK)
-                // ==========================================
                 Expanded(
-                  // 💡 WAJIB TETAP EXPANDED AGAR TIDAK ERROR UNBOUNDED WIDTH
                   child: TextField(
+                    controller: _searchController, // ← tambah ini
                     onChanged: (value) =>
                         _produkController.updateSearchKeyword(value),
-                    style: const TextStyle(
-                      fontSize: 14,
-                    ), // 💡 Ukuran font dikecilkan
+                    style: const TextStyle(fontSize: 14),
                     decoration: InputDecoration(
                       hintText: "Cari nama atau barcode...",
                       hintStyle: const TextStyle(fontSize: 14),
                       filled: true,
                       fillColor: colorScheme.surface,
-                      isDense: true, // 💡 WAJIB TRUE untuk merampingkan
-                      // Ikon kaca pembesar
+                      isDense: true,
                       prefixIcon: Icon(
                         Icons.search,
-                        size: 16, // Ukuran ikon disesuaikan
+                        size: 16,
                         color: colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
                       prefixIconConstraints: const BoxConstraints(
-                        minWidth: 36, // Jarak ikon agar tidak terlalu lebar
+                        minWidth: 36,
                         minHeight: 0,
                       ),
-
-                      // 💡 KUNCI RAMPING: Padding vertikal diset SANGAT KECIL (misal: 6 atau 8)
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 10,
                       ),
-
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8), // Agak kotak
+                        borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(
                           color: colorScheme.outline.withOpacity(0.3),
                         ),
@@ -152,13 +150,9 @@ class _ProdukListScreen extends State<ProdukListScreen> {
 
                 const SizedBox(width: 8),
 
-                // ==========================================
-                // TOMBOL KAMERA (DIKECILKAN MENGIKUTI TEXTFIELD)
-                // ==========================================
                 Container(
-                  height:
-                      32, // 💡 Tinggi dikurangi (dari 38 jadi 32) agar pas dengan padding vertikal TextField: 8
-                  width: 36, // Lebar juga dikurangi
+                  height: 32,
+                  width: 36,
                   decoration: BoxDecoration(
                     color: _isKameraAktif
                         ? colorScheme.primary
@@ -174,7 +168,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                         setState(() => _isKameraAktif = !_isKameraAktif),
                     icon: Icon(
                       Icons.photo_camera,
-                      size: 16, // Ikon kamera disamakan dengan ikon search
+                      size: 16,
                       color: _isKameraAktif
                           ? colorScheme.onPrimary
                           : colorScheme.onSurface,
@@ -187,29 +181,16 @@ class _ProdukListScreen extends State<ProdukListScreen> {
         ),
 
         // ==========================================
-        // 2. KAMERA VIEW (Ikut ter-scroll)
+        // 2. KAMERA VIEW ← ganti AnimatedContainer dengan ScannerWidget
         // ==========================================
         SliverToBoxAdapter(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-            height: _isKameraAktif ? 180 : 0,
-            margin: EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: _isKameraAktif ? 12.0 : 0,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.black87,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: _isKameraAktif
-                ? const Center(
-                    child: Text(
-                      "Memuat Kamera Scanner...",
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+          child: ScannerWidget(
+            isAktif: _isKameraAktif,
+            onBarcodeDetected: (barcode) {
+              setState(() => _isKameraAktif = false);
+              _searchController.text = barcode;
+              _produkController.updateSearchKeyword(barcode);
+            },
           ),
         ),
 
@@ -236,13 +217,10 @@ class _ProdukListScreen extends State<ProdukListScreen> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 2.0,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             sliver: SliverList.separated(
               itemCount: listProduk.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 1),
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';

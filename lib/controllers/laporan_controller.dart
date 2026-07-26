@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/database/database_helper_new.dart';
+import 'package:kasir_kecil/database/core/database_core.dart';
+import 'package:kasir_kecil/database/database_helper.dart';
 
 // =======================================================================
 // ENUM & MODEL HELPER
@@ -266,7 +267,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<void> _loadRingkasan() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -337,7 +338,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<void> _loadChartData() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -378,7 +379,7 @@ class LaporanController extends ChangeNotifier {
       return;
     }
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -411,7 +412,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<void> _loadTopProduk() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -445,7 +446,7 @@ class LaporanController extends ChangeNotifier {
       return;
     }
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final result = await db.query(
       'daily_closings',
       where: 'period_year = ? AND period_month = ?',
@@ -469,7 +470,7 @@ class LaporanController extends ChangeNotifier {
     _isTxLoading = true;
     notifyListeners();
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -532,7 +533,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> loadDetailTransaksi(int transactionId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final tx = await db.query(
       'transactions',
@@ -555,7 +556,7 @@ class LaporanController extends ChangeNotifier {
   // =======================================================================
 
   Future<Map<String, dynamic>> preCekTutupBuku() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final dari = _activePeriod.dari
         .toIso8601String()
         .replaceAll('T', ' ')
@@ -589,7 +590,7 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final db = await DatabaseHelperNew.instance.database;
+      final db = await DatabaseCore.instance.database;
       final stokSnapshot = await _buildStokSnapshot();
 
       final dari = _activePeriod.dari
@@ -658,7 +659,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<String> _buildStokSnapshot() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final stokData = await db.rawQuery('''
       SELECT p.id, p.name, p.unit, COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
       FROM products p
@@ -687,7 +688,7 @@ class LaporanController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final produkFisik = await db.rawQuery('''
       SELECT p.id, p.name, p.unit, COALESCE(SUM(sb.qty_remaining), 0) as stock_qty
       FROM products p
@@ -730,7 +731,7 @@ class LaporanController extends ChangeNotifier {
 
   Future<void> _loadAuditItems() async {
     if (_activeAuditId == null) return;
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     _auditItems = await db.rawQuery(
       '''
@@ -749,7 +750,7 @@ class LaporanController extends ChangeNotifier {
     required double qtySystem,
     required double qtyPhysical,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     double diff = qtyPhysical - qtySystem;
     bool adaSelisih = diff != 0;
 
@@ -781,7 +782,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<void> lewatiCekProduk(int auditItemId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.update(
       'audit_items',
       {'status': 'skipped', 'resolved': 1},
@@ -801,7 +802,7 @@ class LaporanController extends ChangeNotifier {
     required int auditItemId,
     required String penyebab,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.update(
       'audit_items',
       {'discrepancy_cause': penyebab, 'resolved': 1},
@@ -814,7 +815,7 @@ class LaporanController extends ChangeNotifier {
 
   Future<void> selesaikanAudit() async {
     if (_activeAuditId == null) return;
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final lossData = await db.rawQuery(
       'SELECT COALESCE(SUM(total_loss), 0) as total FROM loss_logs WHERE audit_id = ?',
@@ -842,7 +843,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   Future<void> loadRiwayatAudit() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     _riwayatAudit = await db.query(
       'audit_sessions',
       where: "status != 'in_progress'",
@@ -902,7 +903,7 @@ _Dikirim dari Kasir Digital Padeharang_''';
   // =======================================================================
 
   Future<double> _getOmzetPeriodeSebelumnya() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     DateTime dariPrev, sampaiPrev;
 
     if (_activePeriod.isBulanan) {

@@ -8,9 +8,6 @@ class TambahBatchScreen extends StatefulWidget {
   final int currentStock;
   final int activeBatches;
   final dynamic lastModalPrice;
-
-  // 🔴 V3: Tambah parameter harga jual default dari tabel products
-  // agar bisa ditampilkan sebagai referensi di form
   final double defaultSellPrice;
 
   const TambahBatchScreen({
@@ -20,7 +17,7 @@ class TambahBatchScreen extends StatefulWidget {
     required this.currentStock,
     required this.activeBatches,
     required this.lastModalPrice,
-    this.defaultSellPrice = 0.0, // Optional — default 0 jika tidak dikirim
+    this.defaultSellPrice = 0.0,
   });
 
   @override
@@ -36,14 +33,10 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     text: "29 Mei 2026",
   );
   final TextEditingController _catatanController = TextEditingController();
-
-  // 🔴 V3: Controller untuk sell_price override (opsional)
   final TextEditingController _sellPriceOverrideController =
       TextEditingController();
 
-  // Apakah user ingin mengaktifkan override harga jual
   bool _aktifkanSellPriceOverride = false;
-
   int _totalStockPreview = 0;
   bool _isLoading = false;
 
@@ -75,9 +68,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     if (_jumlahController.text.trim().isEmpty ||
         _modalController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Jumlah masuk dan harga modal wajib diisi!"),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text("Jumlah masuk dan harga modal wajib diisi!"),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
@@ -93,15 +86,14 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
 
     if (qtyMasuk <= 0 || hargaModal <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Jumlah dan harga modal harus lebih dari 0"),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text("Jumlah dan harga modal harus lebih dari 0"),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
     }
 
-    // 🔴 V3: Resolve sell_price override — null jika tidak diaktifkan
     double? sellPriceOverride;
     if (_aktifkanSellPriceOverride &&
         _sellPriceOverrideController.text.trim().isNotEmpty) {
@@ -126,7 +118,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         catatanFaktur: _catatanController.text.trim().isNotEmpty
             ? _catatanController.text.trim()
             : null,
-        // 🔴 V3: Kirim sell_price override ke controller (null = pakai default)
         sellPriceOverride: sellPriceOverride,
       );
 
@@ -136,7 +127,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
             content: Text(
               "Restock ${qtyMasuk.toInt()} pcs berhasil ditambahkan!",
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
         Navigator.pop(context);
@@ -146,7 +137,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Gagal menyimpan batch: $e"),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -158,25 +149,20 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = colorScheme.surface;
-    final cardColor = colorScheme.surfaceContainerHighest;
-    final inputBgColor = colorScheme.surfaceContainerHigh;
-    final primaryColor = colorScheme.primary;
 
-    // Format harga default untuk ditampilkan
+    // Format harga default
     final String defaultSellPriceStr = widget.defaultSellPrice > 0
         ? "Rp ${widget.defaultSellPrice.toStringAsFixed(0)}"
         : "Belum diset";
 
     return Scaffold(
-      backgroundColor: backgroundColor,
       appBar: AppBar(
-        backgroundColor: backgroundColor,
+        backgroundColor: colorScheme.surface,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
-            size: 16,
+            size: 18,
             color: colorScheme.onSurface,
           ),
           onPressed: () => Navigator.pop(context),
@@ -184,7 +170,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         title: Text(
           "Tambah Batch Restock",
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,
           ),
@@ -201,37 +187,39 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                 children: [
                   // ── HEADER INFO PRODUK ──────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.green.withOpacity(0.25)),
+                      color: colorScheme.primaryContainer.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.primary.withOpacity(0.2),
+                      ),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer,
+                            color: colorScheme.surface,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(
-                            Icons.ramen_dining,
-                            color: Colors.orangeAccent,
+                          child: Icon(
+                            Icons.inventory_2_outlined,
+                            color: colorScheme.primary,
                             size: 20,
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 widget.productName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.green,
+                                  color: colorScheme.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -239,7 +227,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 "Stok saat ini: ${widget.currentStock} pcs (${widget.activeBatches} batch aktif)",
                                 style: TextStyle(
                                   color: colorScheme.onSurfaceVariant,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 ),
                               ),
                             ],
@@ -252,16 +240,24 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
 
                   // ── FORM INPUT UTAMA ────────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: cardColor,
+                      color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outline.withOpacity(0.2),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // JUMLAH MASUK
-                        _buildLabel("JUMLAH MASUK *", colorScheme),
+                        _buildLabel(
+                          "Jumlah Masuk",
+                          isRequired: true,
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             SizedBox(
@@ -270,7 +266,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 controller: _jumlahController,
                                 hint: "24",
                                 keyboardType: TextInputType.number,
-                                bgColor: inputBgColor,
                                 colorScheme: colorScheme,
                                 onChanged: _hitungTotalStokBaru,
                               ),
@@ -280,15 +275,20 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                               "pcs  → total $_totalStockPreview pcs",
                               style: TextStyle(
                                 color: colorScheme.onSurfaceVariant,
-                                fontSize: 12,
+                                fontSize: 13,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
 
                         // HARGA MODAL
-                        _buildLabel("HARGA MODAL PER PCS *", colorScheme),
+                        _buildLabel(
+                          "Harga Modal per pcs",
+                          isRequired: true,
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             Expanded(
@@ -296,12 +296,11 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 controller: _modalController,
                                 hint: "Rp 0",
                                 keyboardType: TextInputType.number,
-                                bgColor: inputBgColor,
                                 colorScheme: colorScheme,
                               ),
                             ),
                             const SizedBox(width: 10),
-                            ElevatedButton(
+                            OutlinedButton(
                               onPressed: () {
                                 setState(() {
                                   _modalController.text = widget.lastModalPrice
@@ -309,67 +308,69 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                       .replaceAll(RegExp(r'[^0-9]'), '');
                                 });
                               },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: inputBgColor,
-                                foregroundColor: colorScheme.onSurface,
+                              style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 12,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                  side: BorderSide(
-                                    color: colorScheme.outlineVariant,
-                                  ),
+                                side: BorderSide(
+                                  color: colorScheme.outline.withOpacity(0.3),
                                 ),
-                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                foregroundColor: colorScheme.onSurface,
                               ),
                               child: Text(
-                                "= Sama (${widget.lastModalPrice})",
+                                "Sama (${widget.lastModalPrice})",
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  color: colorScheme.onSurface,
+                                  fontSize: 12,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
 
                         // TANGGAL MASUK
-                        _buildLabel("TANGGAL MASUK", colorScheme),
+                        _buildLabel("Tanggal Masuk", colorScheme: colorScheme),
+                        const SizedBox(height: 4),
                         _buildTextField(
                           controller: _tanggalController,
                           hint: "Pilih tanggal",
-                          bgColor: inputBgColor,
                           colorScheme: colorScheme,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
 
                         // CATATAN / NO. FAKTUR
-                        _buildLabel("CATATAN / NO. FAKTUR", colorScheme),
+                        _buildLabel(
+                          "Catatan / No. Faktur",
+                          subtitle: "(opsional)",
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 4),
                         _buildTextField(
                           controller: _catatanController,
                           hint: "opsional",
-                          bgColor: inputBgColor,
                           colorScheme: colorScheme,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
-                  // ── SECTION: HARGA JUAL OVERRIDE (V3) ──────────────────
+                  // ── SECTION: HARGA JUAL OVERRIDE ────────────────────────
                   Container(
                     decoration: BoxDecoration(
-                      color: cardColor,
+                      color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
-                      border: _aktifkanSellPriceOverride
-                          ? Border.all(
-                              color: colorScheme.primary.withOpacity(0.5),
-                              width: 1.5,
-                            )
-                          : null,
+                      border: Border.all(
+                        color: _aktifkanSellPriceOverride
+                            ? colorScheme.tertiary.withOpacity(0.5)
+                            : colorScheme.outline.withOpacity(0.2),
+                        width: _aktifkanSellPriceOverride ? 1.5 : 1.0,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,7 +380,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           onTap: () => setState(() {
                             _aktifkanSellPriceOverride =
                                 !_aktifkanSellPriceOverride;
-                            // Kosongkan field jika dinonaktifkan
                             if (!_aktifkanSellPriceOverride) {
                               _sellPriceOverrideController.clear();
                             }
@@ -389,7 +389,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
+                              horizontal: 16,
                               vertical: 12,
                             ),
                             child: Row(
@@ -398,7 +398,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                   Icons.sell_outlined,
                                   size: 18,
                                   color: _aktifkanSellPriceOverride
-                                      ? colorScheme.primary
+                                      ? colorScheme.tertiary
                                       : colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 10),
@@ -411,9 +411,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                         "Override harga jual batch ini",
                                         style: TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: FontWeight.w600,
                                           color: _aktifkanSellPriceOverride
-                                              ? colorScheme.primary
+                                              ? colorScheme.tertiary
                                               : colorScheme.onSurface,
                                         ),
                                       ),
@@ -421,7 +421,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                       Text(
                                         "Harga jual default: $defaultSellPriceStr",
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: colorScheme.onSurfaceVariant,
                                         ),
                                       ),
@@ -436,7 +436,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                       _sellPriceOverrideController.clear();
                                     }
                                   }),
-                                  activeColor: colorScheme.primary,
+                                  activeColor: colorScheme.tertiary,
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
                                 ),
@@ -455,27 +455,24 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           secondChild: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Divider tipis
                               Divider(
                                 height: 1,
-                                color: colorScheme.outlineVariant.withOpacity(
-                                  0.5,
-                                ),
+                                color: colorScheme.outline.withOpacity(0.2),
                               ),
 
                               // Penjelasan kontekstual
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  14,
+                                  16,
                                   12,
-                                  14,
+                                  16,
                                   0,
                                 ),
                                 child: Container(
-                                  padding: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.primaryContainer
-                                        .withOpacity(0.35),
+                                    color: colorScheme.tertiaryContainer
+                                        .withOpacity(0.3),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Column(
@@ -487,20 +484,20 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                           Icon(
                                             Icons.lightbulb_outline,
                                             size: 14,
-                                            color: colorScheme.primary,
+                                            color: colorScheme.tertiary,
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
                                             "Kapan fitur ini berguna?",
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                              color: colorScheme.tertiary,
                                             ),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 6),
+                                      const SizedBox(height: 8),
                                       _buildTipRow(
                                         colorScheme,
                                         "Contoh: Indomie Goreng biasanya dijual Rp 3.500. "
@@ -524,18 +521,19 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                               // Input field harga jual override
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  14,
+                                  16,
                                   12,
-                                  14,
-                                  14,
+                                  16,
+                                  16,
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     _buildLabel(
-                                      "HARGA JUAL KHUSUS BATCH INI",
-                                      colorScheme,
+                                      "Harga Jual Khusus Batch Ini",
+                                      colorScheme: colorScheme,
                                     ),
+                                    const SizedBox(height: 4),
                                     Row(
                                       children: [
                                         Expanded(
@@ -544,14 +542,11 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                                 _sellPriceOverrideController,
                                             hint: "Rp 0",
                                             keyboardType: TextInputType.number,
-                                            bgColor: colorScheme
-                                                .surfaceContainerHigh,
                                             colorScheme: colorScheme,
                                             highlightBorder: true,
                                           ),
                                         ),
                                         const SizedBox(width: 10),
-                                        // Tombol salin dari harga default
                                         if (widget.defaultSellPrice > 0)
                                           OutlinedButton(
                                             onPressed: () {
@@ -565,30 +560,29 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                             style: OutlinedButton.styleFrom(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                    horizontal: 10,
+                                                    horizontal: 12,
                                                     vertical: 12,
                                                   ),
                                               side: BorderSide(
-                                                color: colorScheme.primary
+                                                color: colorScheme.tertiary
                                                     .withOpacity(0.4),
                                               ),
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(6),
+                                                    BorderRadius.circular(8),
                                               ),
                                             ),
                                             child: Text(
-                                              "= Default",
+                                              "Default",
                                               style: TextStyle(
-                                                fontSize: 11,
-                                                color: colorScheme.primary,
+                                                fontSize: 12,
+                                                color: colorScheme.tertiary,
                                               ),
                                             ),
                                           ),
                                       ],
                                     ),
                                     const SizedBox(height: 6),
-                                    // Preview perbandingan harga
                                     _buildHargaPreview(colorScheme),
                                   ],
                                 ),
@@ -599,16 +593,16 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
                   // ── INFO FIFO ───────────────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(10),
+                      color: colorScheme.secondaryContainer.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: colorScheme.secondary.withOpacity(0.3),
+                        color: colorScheme.outline.withOpacity(0.2),
                       ),
                     ),
                     child: Row(
@@ -616,7 +610,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                       children: [
                         Icon(
                           Icons.info_outline,
-                          color: colorScheme.secondary,
+                          color: colorScheme.onSecondaryContainer,
                           size: 16,
                         ),
                         const SizedBox(width: 8),
@@ -627,7 +621,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                             "sebelum batch ini dipotong.",
                             style: TextStyle(
                               color: colorScheme.onSecondaryContainer,
-                              fontSize: 11,
+                              fontSize: 12,
                               height: 1.4,
                             ),
                           ),
@@ -654,11 +648,11 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                 ElevatedButton(
                   onPressed: _isLoading ? null : _simpanBatch,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
+                    backgroundColor: colorScheme.primary,
                     foregroundColor: colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     elevation: 0,
                   ),
@@ -675,26 +669,28 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           "Simpan batch baru",
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                 ),
                 const SizedBox(height: 8),
-                TextButton(
+                OutlinedButton(
                   onPressed: _isLoading ? null : () => Navigator.pop(context),
-                  style: TextButton.styleFrom(
+                  style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: BorderSide(color: colorScheme.outlineVariant),
+                    side: BorderSide(
+                      color: colorScheme.outline.withOpacity(0.3),
                     ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    foregroundColor: colorScheme.onSurface,
                   ),
-                  child: Text(
+                  child: const Text(
                     "Batal",
                     style: TextStyle(
-                      color: colorScheme.onSurface,
                       fontSize: 14,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -706,7 +702,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     );
   }
 
-  // Widget preview perbandingan harga default vs override
+  // Widget preview perbandingan harga
   Widget _buildHargaPreview(ColorScheme colorScheme) {
     final String inputTeks = _sellPriceOverrideController.text;
     final String cleanInput = inputTeks.replaceAll(RegExp(r'[^0-9]'), '');
@@ -725,12 +721,12 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
       final double selisih = (overrideVal - widget.defaultSellPrice).abs();
       if (lebihMahal) {
         labelSelisih =
-            "+Rp ${selisih.toStringAsFixed(0)} dari harga default → batch ini lebih mahal";
-        warnSelisih = Colors.orange;
+            "+Rp ${selisih.toStringAsFixed(0)} dari default → lebih mahal";
+        warnSelisih = colorScheme.tertiary;
       } else if (lebihMurah) {
         labelSelisih =
-            "-Rp ${selisih.toStringAsFixed(0)} dari harga default → batch ini lebih murah";
-        warnSelisih = Colors.green;
+            "-Rp ${selisih.toStringAsFixed(0)} dari default → lebih murah";
+        warnSelisih = colorScheme.primary;
       } else if (sama) {
         labelSelisih = "Sama dengan harga default — override tidak diperlukan";
         warnSelisih = colorScheme.onSurfaceVariant;
@@ -750,11 +746,11 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
             size: 13,
             color: warnSelisih,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               labelSelisih,
-              style: TextStyle(fontSize: 11, color: warnSelisih, height: 1.3),
+              style: TextStyle(fontSize: 12, color: warnSelisih, height: 1.3),
             ),
           ),
         ],
@@ -767,19 +763,19 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 3.5),
+          padding: const EdgeInsets.only(top: 6),
           child: Icon(
             Icons.circle,
             size: 5,
             color: colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: colorScheme.onSurfaceVariant,
               height: 1.4,
             ),
@@ -789,17 +785,39 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     );
   }
 
-  Widget _buildLabel(String text, ColorScheme colorScheme) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6.0),
-      child: Text(
-        text,
+  Widget _buildLabel(
+    String title, {
+    bool isRequired = false,
+    String? subtitle,
+    required ColorScheme colorScheme,
+  }) {
+    return RichText(
+      text: TextSpan(
+        text: title,
         style: TextStyle(
-          color: colorScheme.onSurfaceVariant,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.5,
+          color: colorScheme.onSurface,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
         ),
+        children: [
+          if (subtitle != null)
+            TextSpan(
+              text: " $subtitle",
+              style: TextStyle(
+                fontWeight: FontWeight.normal,
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+          if (isRequired)
+            TextSpan(
+              text: ' *',
+              style: TextStyle(
+                color: colorScheme.error,
+                fontSize: 14,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -808,54 +826,56 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     required TextEditingController controller,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
-    required Color bgColor,
     required ColorScheme colorScheme,
     Function(String)? onChanged,
     bool highlightBorder = false,
   }) {
-    return StatefulBuilder(
-      builder: (context, setFieldState) {
-        return TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          onChanged: (val) {
-            onChanged?.call(val);
-            // Trigger rebuild untuk preview harga
-            if (highlightBorder) setState(() {});
-          },
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: colorScheme.onSurface,
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: colorScheme.onSurface,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+          fontSize: 14,
+        ),
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.3),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: colorScheme.outline.withOpacity(0.2),
           ),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(
-              color: colorScheme.onSurfaceVariant.withOpacity(0.4),
-              fontSize: 13,
-            ),
-            filled: true,
-            fillColor: bgColor,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 10,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(6),
-              borderSide: BorderSide(
-                color: highlightBorder
-                    ? colorScheme.primary.withOpacity(0.5)
-                    : colorScheme.outlineVariant,
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(6),
-              borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-            ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: highlightBorder
+                ? colorScheme.tertiary.withOpacity(0.5)
+                : colorScheme.outline.withOpacity(0.2),
           ),
-        );
-      },
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: highlightBorder
+                ? colorScheme.tertiary
+                : colorScheme.primary,
+            width: 1.5,
+          ),
+        ),
+      ),
     );
   }
 }

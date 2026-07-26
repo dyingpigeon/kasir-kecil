@@ -86,29 +86,32 @@ class _AuditListScreenState extends State<AuditListScreen> {
     return items;
   }
 
-  Widget _buildStatusIcon(Map<String, dynamic> item) {
+  // ──── PERBAIKAN UTAMA: _buildStatusIcon sekarang menggunakan colorScheme ────
+  Widget _buildStatusIcon(BuildContext context, Map<String, dynamic> item) {
+    final colorScheme = Theme.of(context).colorScheme;
     final status = item['status'] as String? ?? 'pending';
     final diff = (item['qty_diff'] as num?)?.toDouble() ?? 0.0;
 
     if (status == 'checked') {
       if (diff == 0) {
+        // Sukses: stok sesuai
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.green.shade50,
+            color: colorScheme.primaryContainer.withOpacity(0.3),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.green.shade200),
+            border: Border.all(color: colorScheme.primary),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.check_circle, size: 16, color: Colors.green.shade700),
+              Icon(Icons.check_circle, size: 16, color: colorScheme.primary),
               const SizedBox(width: 4),
               Text(
                 'Sudah dicek',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.green.shade700,
+                  color: colorScheme.primary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -116,12 +119,13 @@ class _AuditListScreenState extends State<AuditListScreen> {
           ),
         );
       } else {
+        // Selisih (warning)
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.orange.shade50,
+            color: colorScheme.tertiaryContainer.withOpacity(0.4),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.orange.shade200),
+            border: Border.all(color: colorScheme.tertiary),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -129,14 +133,14 @@ class _AuditListScreenState extends State<AuditListScreen> {
               Icon(
                 Icons.warning_amber_rounded,
                 size: 16,
-                color: Colors.orange.shade700,
+                color: colorScheme.tertiary,
               ),
               const SizedBox(width: 4),
               Text(
                 'Selisih ${diff > 0 ? "+" : ""}${diff.toInt()}',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.orange.shade700,
+                  color: colorScheme.tertiary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -145,23 +149,28 @@ class _AuditListScreenState extends State<AuditListScreen> {
         );
       }
     } else if (status == 'skipped') {
+      // Dilewati
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.grey.shade50,
+          color: colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
+          border: Border.all(color: colorScheme.outline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.skip_next, size: 16, color: Colors.grey.shade600),
+            Icon(
+              Icons.skip_next,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 4),
             Text(
               'Dilewati',
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey.shade600,
+                color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -170,13 +179,13 @@ class _AuditListScreenState extends State<AuditListScreen> {
       );
     }
 
-    // Pending
+    // Pending (belum dicek)
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50,
+        color: colorScheme.secondaryContainer.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.shade200),
+        border: Border.all(color: colorScheme.secondary),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -184,14 +193,14 @@ class _AuditListScreenState extends State<AuditListScreen> {
           Icon(
             Icons.radio_button_unchecked,
             size: 16,
-            color: Colors.blue.shade400,
+            color: colorScheme.secondary,
           ),
           const SizedBox(width: 4),
           Text(
             'Belum dicek',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.blue.shade600,
+              color: colorScheme.onSecondaryContainer,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -358,7 +367,7 @@ class _AuditListScreenState extends State<AuditListScreen> {
                       ),
                       const SizedBox(height: 8),
 
-                      // Progress bar
+                      // Progress bar (warna hijau sukses diganti primary)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
@@ -367,13 +376,14 @@ class _AuditListScreenState extends State<AuditListScreen> {
                           backgroundColor: colorScheme.surfaceContainerHighest,
                           valueColor: AlwaysStoppedAnimation<Color>(
                             progress['percentage'] == 1.0
-                                ? Colors.green
+                                ? colorScheme
+                                      .primary // ganti dari Colors.green
                                 : colorScheme.primary,
                           ),
                         ),
                       ),
 
-                      // Legend
+                      // Legend (menggunakan colorScheme untuk ikon & teks)
                       if (progress['skipped'] > 0) ...[
                         const SizedBox(height: 8),
                         Row(
@@ -381,14 +391,14 @@ class _AuditListScreenState extends State<AuditListScreen> {
                             Icon(
                               Icons.skip_next,
                               size: 14,
-                              color: Colors.grey.shade600,
+                              color: colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               '${progress['skipped']} dilewati',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey.shade600,
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -396,14 +406,14 @@ class _AuditListScreenState extends State<AuditListScreen> {
                               Icon(
                                 Icons.radio_button_unchecked,
                                 size: 14,
-                                color: Colors.blue.shade400,
+                                color: colorScheme.secondary,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 '${progress['pending']} belum dicek',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.blue.shade600,
+                                  color: colorScheme.secondary,
                                 ),
                               ),
                             ],
@@ -539,34 +549,36 @@ class _AuditListScreenState extends State<AuditListScreen> {
                             final qtyPhysical = (item['qty_physical'] as num?)
                                 ?.toDouble();
 
+                            // Warna border card berdasarkan status (pakai colorScheme)
+                            Color borderColor;
+                            if (status == 'checked') {
+                              borderColor =
+                                  qtyPhysical != null &&
+                                      qtyPhysical != qtySystem
+                                  ? colorScheme
+                                        .tertiary // selisih: kuning
+                                  : colorScheme.primary; // sesuai: teal
+                            } else {
+                              borderColor = colorScheme.outlineVariant;
+                            }
+
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(
-                                  color: status == 'checked'
-                                      ? (qtyPhysical != null &&
-                                                qtyPhysical != qtySystem
-                                            ? Colors.orange.shade200
-                                            : Colors.green.shade200)
-                                      : colorScheme.outlineVariant,
-                                ),
+                                side: BorderSide(color: borderColor),
                               ),
                               child: InkWell(
                                 onTap: () async {
-                                  // Navigate ke detail
                                   await Navigator.push(
                                     context,
                                     MaterialPageRoute(
                                       builder: (context) => AuditDetailScreen(
-                                        auditItemId:
-                                            item['id']
-                                                as int, // kirim id, bukan index
+                                        auditItemId: item['id'] as int,
                                       ),
                                     ),
                                   );
-                                  // Refresh setelah kembali
                                   setState(() {});
                                 },
                                 borderRadius: BorderRadius.circular(12),
@@ -605,15 +617,16 @@ class _AuditListScreenState extends State<AuditListScreen> {
                                                   fontWeight: FontWeight.w500,
                                                   color:
                                                       qtyPhysical != qtySystem
-                                                      ? Colors.orange.shade700
-                                                      : Colors.green.shade700,
+                                                      ? colorScheme.tertiary
+                                                      : colorScheme.primary,
                                                 ),
                                               ),
                                             ],
                                           ],
                                         ),
                                       ),
-                                      _buildStatusIcon(item),
+                                      // Panggil _buildStatusIcon dengan context
+                                      _buildStatusIcon(context, item),
                                     ],
                                   ),
                                 ),
@@ -643,7 +656,8 @@ class _AuditListScreenState extends State<AuditListScreen> {
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             backgroundColor: progress['isComplete']
-                                ? Colors.green
+                                ? colorScheme
+                                      .primary // ganti Colors.green
                                 : null,
                           ),
                         ),

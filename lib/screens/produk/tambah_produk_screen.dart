@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
 import 'package:kasir_kecil/screens/produk/tambah_jasa_screen.dart';
+import 'package:kasir_kecil/widgets/scanner_widget.dart';
 
 class TambahProdukScreen extends StatefulWidget {
   const TambahProdukScreen({super.key});
@@ -29,22 +30,18 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   final List<String> _unitList = ['pcs', 'kg', 'liter', 'box', 'pack'];
 
   // ── State Autocomplete FMCG ──
-  // 🔵 Hasil pencarian (filteredFmcg) & keyword SEPENUHNYA dipegang
-  // ProdukController — screen ini cuma menentukan KAPAN dropdown
-  // ditampilkan, bukan APA isinya. Itu sebabnya tidak ada lagi
-  // _suggestions atau filtering manual di sini (dumb UI).
   bool _showSuggestions = false;
-  Map<String, dynamic>?
-  _selectedFmcgProduct; // Jika tidak null, field Nama & Barcode terkunci
+  Map<String, dynamic>? _selectedFmcgProduct;
+
+  // ── State Scanner Barcode Dropdown ──
+  bool _isKameraAktif = false;
 
   @override
   void initState() {
     super.initState();
 
-    // iniy controller
     _controller = context.read<ProdukController>();
 
-    // init db
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_controller.fmcgList.isEmpty) {
         _controller.loadFmcgDatabase();
@@ -54,7 +51,6 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       }
     });
 
-    // Listener untuk Autocomplete Search
     _namaController.addListener(_onSearchChanged);
   }
 
@@ -70,14 +66,13 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   }
 
   // =======================================================================
-  // LOGIKA UX: AUTOCOMPLETE & FMCG
+  // LOGIKA UX: AUTOCOMPLETE & FMCG (TIDAK DIUBAH)
   // =======================================================================
 
   void _onSearchChanged() {
     final keyword = _namaController.text.trim();
     final keywordLower = keyword.toLowerCase();
 
-    // Jika user sedang edit/hapus setelah memilih FMCG, buka kunci form
     if (_selectedFmcgProduct != null &&
         keywordLower !=
             _selectedFmcgProduct!['name'].toString().toLowerCase()) {
@@ -87,9 +82,6 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       });
     }
 
-    // 🔵 Delegasikan filtering ke controller — sumber kebenaran tunggal
-    // untuk hasil pencarian FMCG ada di ProdukController.filteredFmcg,
-    // sama dengan yang dipakai screen lain (mis. browser FMCG).
     _controller.updateFmcgSearch(keyword);
 
     final bool sedangCocokDenganFmcgTerpilih =
@@ -102,13 +94,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   }
 
   void _pilihProdukFmcg(Map<String, dynamic> fmcg) {
-    // 1. Matikan dropdown & keyboard
     setState(() {
       _showSuggestions = false;
       FocusScope.of(context).unfocus();
     });
 
-    // 2. Jika produk sudah ada di katalog toko, munculkan dialog
     if (fmcg['is_already_exist'] == 1 || fmcg['is_already_exist'] == true) {
       _showDuplicateDialog(
         productName: fmcg['existing_product_name'] ?? fmcg['name'] ?? 'Produk',
@@ -117,7 +107,6 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
       return;
     }
 
-    // 3. Jika produk baru, baru lakukan pengisian field
     setState(() {
       _selectedFmcgProduct = fmcg;
       _namaController.text = fmcg['name'] ?? '';
@@ -125,15 +114,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     });
   }
 
-  void _simulasikanScanBarcode() {
-    // TODO: Ganti dengan pemanggilan library scanner sungguhan
-    // Contoh mock: User scan barcode Indomie
-    _namaController.text =
-        "8999999045055"; // Ini akan men-trigger _onSearchChanged
-  }
-
   // =======================================================================
-  // LOGIKA UX: SIMPAN & DIALOG
+  // LOGIKA UX: SIMPAN & DIALOG (TIDAK DIUBAH)
   // =======================================================================
 
   void _prosesSimpanProduk() async {
@@ -141,23 +123,20 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
 
     final barcode = _barcodeController.text.trim();
 
-    // Mau manual atau quick-fill, jika barcodenya ada isinya, WAJIB CEK KE TOKO
     if (barcode.isNotEmpty) {
       final checkResult = await _controller.checkDuplicateBarcode(barcode);
       final status = checkResult['status'];
 
-      // Jika status menyatakan produk sudah ada di katalog toko
       if (status == 'exist_restock' || status == 'exist_alias_restock') {
         final existingProduct = checkResult['product'];
         _showDuplicateDialog(
           productName: existingProduct['name'] ?? 'Produk',
           productId: existingProduct['id'],
         );
-        return; // 🔴 STOP DI SINI! Jangan biarkan masuk ke _eksekusiSimpan
+        return;
       }
     }
 
-    // Jika lolos pengecekan (barcode baru atau barcode kosong), baru eksekusi produk baru
     _eksekusiSimpan();
   }
 
@@ -192,9 +171,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Produk berhasil disimpan ke katalog'),
-            backgroundColor: Colors.green,
+          SnackBar(
+            content: const Text('✅ Produk berhasil disimpan ke katalog'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
         Navigator.pop(context);
@@ -209,7 +188,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('❌ Gagal: $errorMessage'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -225,12 +204,14 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     required String productName,
     required int productId,
   }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return Dialog(
-          backgroundColor: const Color(0xFF2A2A2A),
+          backgroundColor: colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -242,8 +223,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
               children: [
                 Text(
                   '$productName sudah ada',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -252,28 +233,21 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                 Text(
                   'Produk ini sudah ada di katalogmu dengan barcode yang sama. Apakah ini restock produk yang sama?',
                   style: TextStyle(
-                    color: Colors.grey.shade400,
+                    color: colorScheme.onSurfaceVariant,
                     fontSize: 13,
                     height: 1.4,
                   ),
                 ),
                 const SizedBox(height: 24),
-
                 OutlinedButton(
                   onPressed: () async {
-                    // 1. Tutup dialog
                     Navigator.pop(dialogContext);
-
-                    // 2. UI hanya minta data dari Controller (Dumb UI)
                     final productData = await _controller.getProductRestockData(
                       productId,
                     );
 
-                    if (productData == null) {
-                      return; // Jaga-jaga jika produk terhapus tiba-tiba
-                    }
+                    if (productData == null) return;
 
-                    // 3. Arahkan ke layar Tambah Batch dengan data yang sudah diolah
                     if (mounted) {
                       Navigator.push(
                         context,
@@ -302,18 +276,16 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                     }
                   },
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.grey.shade600),
+                    side: BorderSide(color: colorScheme.outline),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
+                    foregroundColor: colorScheme.onSurface,
                   ),
                   child: const Text(
                     'Ya, tambah batch restock',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -325,32 +297,28 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   }
 
   // =======================================================================
-  // BUILD UI
+  // BUILD UI (DIPERBAIKI UNTUK KONSISTENSI THEME)
   // =======================================================================
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = colorScheme.surface;
-    final cardColor = colorScheme.surfaceContainerHighest;
 
+    // 🔴 Gunakan warna dari theme, bukan hardcode
     final bool isLocked = _selectedFmcgProduct != null;
 
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, child) {
-        // 🔵 Sumber kebenaran tunggal untuk hasil pencarian FMCG.
-        // Setiap kali controller notifyListeners() (mis. setelah
-        // updateFmcgSearch), builder ini rebuild dan baris ini otomatis
-        // membaca hasil filter terbaru — tidak ada state ganda di screen.
         final List<Map<String, dynamic>> suggestions = _controller.filteredFmcg
             .take(5)
             .toList();
 
         return Scaffold(
-          backgroundColor: backgroundColor,
+          // 🔴 Background otomatis dari theme
           appBar: AppBar(
-            backgroundColor: backgroundColor,
+            // 🔴 Gunakan surface, bukan hardcode
+            backgroundColor: colorScheme.surface,
             elevation: 0,
             titleSpacing: 0,
             leading: IconButton(
@@ -376,8 +344,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   "Simpan",
                   style: TextStyle(
                     color: colorScheme.primary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 14, // 🔴 Ukuran lebih kecil, konsisten
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -391,31 +359,32 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── BANNER (Jika pilih FMCG) ──
+                  // ── BANNER FMCG ──
                   if (isLocked)
                     Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: colorScheme.primary.withOpacity(0.12),
+                        // 🔴 Gunakan tertiary untuk banner info
+                        color: colorScheme.tertiaryContainer.withOpacity(0.3),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: colorScheme.primary.withOpacity(0.3),
+                          color: colorScheme.tertiary.withOpacity(0.3),
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.verified,
-                            color: colorScheme.primary,
-                            size: 20,
+                            color: colorScheme.tertiary,
+                            size: 18,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               "Terhubung dengan Master Data FMCG. Nama dan barcode telah dikunci.",
                               style: TextStyle(
-                                color: colorScheme.primary,
+                                color: colorScheme.onSurface,
                                 fontSize: 12,
                               ),
                             ),
@@ -430,27 +399,96 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: cardColor,
+                      // 🔴 Gunakan surface, bukan surfaceContainerHighest
+                      color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withOpacity(0.5),
+                        color: colorScheme.outline.withOpacity(0.2),
                       ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildSectionTitle("INFORMASI DASAR", colorScheme),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
 
-                        // NAMA PRODUK + SCAN SHORTCUT
+                        // barcode
                         _buildLabel(
-                          "NAMA PRODUK",
+                          "Barcode",
+                          subtitle: "(opsional)",
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 4),
+                        TextFormField(
+                          controller: _barcodeController,
+                          readOnly: isLocked,
+                          style: TextStyle(
+                            color: isLocked
+                                ? colorScheme.onSurfaceVariant
+                                : colorScheme.onSurface,
+                            fontSize: 14,
+                          ),
+                          decoration: _inputDecoration(
+                            "Kosongkan jika tidak ada",
+                            colorScheme,
+                            isLocked: isLocked,
+                            suffixIcon: isLocked
+                                ? Icon(
+                                    Icons.lock,
+                                    color: colorScheme.onSurfaceVariant,
+                                    size: 16,
+                                  )
+                                : IconButton(
+                                    icon: Icon(
+                                      _isKameraAktif
+                                          ? Icons.close
+                                          : Icons.qr_code_scanner,
+                                      color: _isKameraAktif
+                                          ? colorScheme.error
+                                          : colorScheme.primary,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _isKameraAktif = !_isKameraAktif;
+                                      });
+                                    },
+                                    tooltip: "Scan Barcode",
+                                  ),
+                          ),
+                        ),
+
+                        // DROPDOWN SCANNER
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeInOut,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: ScannerWidget(
+                              isAktif: _isKameraAktif,
+                              onBarcodeDetected: (barcodeResult) {
+                                setState(() {
+                                  _barcodeController.text = barcodeResult;
+                                  _isKameraAktif = false;
+                                });
+                                _onSearchChanged();
+                              },
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // NAMA PRODUK
+                        _buildLabel(
+                          "Nama Produk",
                           isRequired: true,
                           colorScheme: colorScheme,
                         ),
+                        const SizedBox(height: 4),
                         TextFormField(
                           controller: _namaController,
-                          readOnly: isLocked, // Kunci jika pilih FMCG
+                          readOnly: isLocked,
                           style: TextStyle(
                             color: isLocked
                                 ? colorScheme.onSurfaceVariant
@@ -465,23 +503,16 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                 ? Icon(
                                     Icons.lock,
                                     color: colorScheme.onSurfaceVariant,
-                                    size: 18,
+                                    size: 16,
                                   )
-                                : IconButton(
-                                    icon: Icon(
-                                      Icons.qr_code_scanner,
-                                      color: colorScheme.primary,
-                                    ),
-                                    onPressed: _simulasikanScanBarcode,
-                                    tooltip: "Scan Barcode",
-                                  ),
+                                : null,
                           ),
                           validator: (val) => val == null || val.trim().isEmpty
                               ? 'Wajib diisi'
                               : null,
                         ),
 
-                        // AUTOCOMPLETE DROPDOWN (Inline)
+                        // AUTOCOMPLETE DROPDOWN
                         if (_showSuggestions)
                           Container(
                             margin: const EdgeInsets.only(top: 4),
@@ -489,92 +520,92 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                               color: colorScheme.surface,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: colorScheme.outlineVariant.withOpacity(
-                                  0.5,
-                                ),
+                                color: colorScheme.outline.withOpacity(0.2),
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (suggestions.isNotEmpty)
-                                  ...suggestions.map(
-                                    (p) => InkWell(
-                                      onTap: () => _pilihProdukFmcg(p),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 12,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            _buildHighlightedText(
-                                              p['name'] ?? '',
-                                              _namaController.text,
-                                              colorScheme,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              "${p['manufacturer'] ?? 'Umum'} · ${p['barcode'] ?? '-'}",
-                                              style: TextStyle(
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                                fontSize: 11,
+                            constraints: const BoxConstraints(maxHeight: 250),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (suggestions.isNotEmpty)
+                                    ...suggestions.map(
+                                      (p) => InkWell(
+                                        onTap: () => _pilihProdukFmcg(p),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              _buildHighlightedText(
+                                                p['name'] ?? '',
+                                                _namaController.text,
+                                                colorScheme,
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                "${p['manufacturer'] ?? 'Umum'} · ${p['barcode'] ?? '-'}",
+                                                style: TextStyle(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-
-                                // Footer Saran
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest
-                                        .withOpacity(0.5),
-                                    borderRadius: const BorderRadius.vertical(
-                                      bottom: Radius.circular(8),
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surfaceContainerHighest
+                                          .withOpacity(0.3),
+                                      borderRadius: const BorderRadius.vertical(
+                                        bottom: Radius.circular(8),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      suggestions.isNotEmpty
+                                          ? "💡 Tap salah satu, atau lanjut ketik untuk produk baru"
+                                          : "⚠️ Tidak ditemukan di FMCG, akan disimpan sebagai produk baru",
+                                      style: TextStyle(
+                                        color: suggestions.isNotEmpty
+                                            ? colorScheme.primary
+                                            : colorScheme.tertiary,
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                      textAlign: TextAlign.center,
                                     ),
                                   ),
-                                  child: Text(
-                                    suggestions.isNotEmpty
-                                        ? "💡 Tap salah satu, atau lanjut ketik untuk produk baru"
-                                        : "⚠️ Tidak ditemukan di FMCG, akan disimpan sebagai produk baru",
-                                    style: TextStyle(
-                                      color: suggestions.isNotEmpty
-                                          ? colorScheme.primary
-                                          : Colors.orangeAccent,
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         const SizedBox(height: 16),
 
                         // KATEGORI
                         _buildLabel(
-                          "KATEGORI",
+                          "Kategori",
                           isRequired: true,
                           colorScheme: colorScheme,
                         ),
+                        const SizedBox(height: 4),
                         Builder(
                           builder: (context) {
-                            // Tidak perlu ListenableBuilder kedua di sini —
-                            // sudah ada satu di level Scaffold. kategoriList
-                            // dibaca ulang otomatis tiap rebuild dari sana.
                             final categories = _controller.kategoriList;
-
-                            // Penjaga anti-crash: pastikan _selectedCategoryId
-                            // benar-benar eksis di database lokal sebelum
-                            // dipasang ke value Dropdown.
                             final bool isValueValid = categories.any(
                               (kat) => kat['id'] == _selectedCategoryId,
                             );
@@ -584,27 +615,32 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
 
                             return DropdownButtonFormField<int>(
                               value: categories.isEmpty ? null : safeCategoryId,
-                              dropdownColor: cardColor,
+                              dropdownColor: colorScheme.surface,
                               style: TextStyle(
                                 color: colorScheme.onSurface,
                                 fontSize: 14,
-                                fontWeight: FontWeight.bold,
                               ),
                               icon: Icon(
                                 Icons.keyboard_arrow_down,
                                 color: colorScheme.onSurfaceVariant,
+                                size: 20,
                               ),
                               decoration: _inputDecoration(
                                 categories.isEmpty
                                     ? "Memuat kategori..."
-                                    : "-- Pilih kategori --",
+                                    : "Pilih kategori",
                                 colorScheme,
                               ),
                               items: categories.isEmpty
-                                  ? const [
+                                  ? [
                                       DropdownMenuItem<int>(
                                         value: null,
-                                        child: Text("Memuat..."),
+                                        child: Text(
+                                          "Memuat...",
+                                          style: TextStyle(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
                                       ),
                                     ]
                                   : categories.map((kat) {
@@ -615,11 +651,9 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                     }).toList(),
                               onChanged: categories.isEmpty
                                   ? null
-                                  : (val) {
-                                      setState(() {
-                                        _selectedCategoryId = val;
-                                      });
-                                    },
+                                  : (val) => setState(
+                                      () => _selectedCategoryId = val,
+                                    ),
                               validator: (val) =>
                                   val == null ? 'Kategori wajib dipilih' : null,
                             );
@@ -637,10 +671,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   _buildLabel(
-                                    "HARGA JUAL",
+                                    "Harga Jual",
                                     isRequired: true,
                                     colorScheme: colorScheme,
                                   ),
+                                  const SizedBox(height: 4),
                                   TextFormField(
                                     controller: _hargaJualController,
                                     keyboardType: TextInputType.number,
@@ -667,21 +702,22 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   _buildLabel(
-                                    "SATUAN",
+                                    "Satuan",
                                     isRequired: true,
                                     colorScheme: colorScheme,
                                   ),
+                                  const SizedBox(height: 4),
                                   DropdownButtonFormField<String>(
                                     value: _selectedSatuan,
-                                    dropdownColor: cardColor,
+                                    dropdownColor: colorScheme.surface,
                                     style: TextStyle(
                                       color: colorScheme.onSurface,
                                       fontSize: 14,
-                                      fontWeight: FontWeight.bold,
                                     ),
                                     icon: Icon(
                                       Icons.keyboard_arrow_down,
                                       color: colorScheme.onSurfaceVariant,
+                                      size: 20,
                                     ),
                                     decoration: _inputDecoration(
                                       "",
@@ -702,35 +738,6 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-
-                        // BARCODE
-                        _buildLabel(
-                          "BARCODE",
-                          subtitle: "(OPSIONAL)",
-                          colorScheme: colorScheme,
-                        ),
-                        TextFormField(
-                          controller: _barcodeController,
-                          readOnly: isLocked, // Kunci jika pilih FMCG
-                          style: TextStyle(
-                            color: isLocked
-                                ? colorScheme.onSurfaceVariant
-                                : colorScheme.onSurface,
-                            fontSize: 14,
-                          ),
-                          decoration: _inputDecoration(
-                            "Kosongkan jika tidak ada",
-                            colorScheme,
-                            isLocked: isLocked,
-                            suffixIcon: isLocked
-                                ? Icon(
-                                    Icons.lock,
-                                    color: colorScheme.onSurfaceVariant,
-                                    size: 18,
-                                  )
-                                : null,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -742,17 +749,17 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: cardColor,
+                      color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withOpacity(0.5),
+                        color: colorScheme.outline.withOpacity(0.2),
                       ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildSectionTitle("STOK AWAL", colorScheme),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -761,10 +768,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   _buildLabel(
-                                    "JUMLAH",
+                                    "Jumlah",
                                     isRequired: true,
                                     colorScheme: colorScheme,
                                   ),
+                                  const SizedBox(height: 4),
                                   TextFormField(
                                     controller: _jumlahStokController,
                                     keyboardType: TextInputType.number,
@@ -790,10 +798,11 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   _buildLabel(
-                                    "HARGA MODAL",
+                                    "Harga Modal",
                                     isRequired: true,
                                     colorScheme: colorScheme,
                                   ),
+                                  const SizedBox(height: 4),
                                   TextFormField(
                                     controller: _hargaModalController,
                                     keyboardType: TextInputType.number,
@@ -831,7 +840,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   // ==========================================
                   // FOOTER ACTIONS
                   // ==========================================
-                  OutlinedButton(
+                  OutlinedButton.icon(
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -840,23 +849,26 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                         ),
                       );
                     },
+                    icon: Icon(
+                      Icons.design_services,
+                      size: 18,
+                      color: colorScheme.primary,
+                    ),
+                    label: Text(
+                      "Tambah Layanan Jasa",
+                      style: TextStyle(
+                        color: colorScheme.onSurface,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       side: BorderSide(
-                        color: colorScheme.outlineVariant.withOpacity(0.5),
+                        color: colorScheme.outline.withOpacity(0.3),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      "+ Tambah layanan jasa sebagai gantinya",
-                      style: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
-                        decorationColor: colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -864,22 +876,19 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                   ElevatedButton(
                     onPressed: _prosesSimpanProduk,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      foregroundColor: colorScheme.onSurface,
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: colorScheme.outlineVariant.withOpacity(0.3),
-                        ),
                       ),
                       elevation: 0,
                     ),
                     child: const Text(
                       "Simpan Produk",
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -893,15 +902,17 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     );
   }
 
-  // --- WIDGET BUILDER HELPERS ---
+  // =======================================================================
+  // WIDGET BUILDER HELPERS (DIPERBAIKI)
+  // =======================================================================
 
   Widget _buildSectionTitle(String title, ColorScheme colorScheme) {
     return Text(
       title,
       style: TextStyle(
-        color: colorScheme.onSurfaceVariant,
+        color: colorScheme.primary,
         fontSize: 12,
-        fontWeight: FontWeight.bold,
+        fontWeight: FontWeight.w600,
         letterSpacing: 0.5,
       ),
     );
@@ -913,33 +924,30 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     String? subtitle,
     required ColorScheme colorScheme,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6.0),
-      child: RichText(
-        text: TextSpan(
-          text: title,
-          style: TextStyle(
-            color: colorScheme.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
-          children: [
-            if (subtitle != null)
-              TextSpan(
-                text: " $subtitle",
-                style: TextStyle(
-                  fontWeight: FontWeight.normal,
-                  color: colorScheme.onSurfaceVariant.withOpacity(0.7),
-                ),
-              ),
-            if (isRequired)
-              const TextSpan(
-                text: ' *',
-                style: TextStyle(color: Colors.redAccent, fontSize: 14),
-              ),
-          ],
+    return RichText(
+      text: TextSpan(
+        text: title,
+        style: TextStyle(
+          color: colorScheme.onSurface,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
         ),
+        children: [
+          if (subtitle != null)
+            TextSpan(
+              text: " $subtitle",
+              style: TextStyle(
+                fontWeight: FontWeight.normal,
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+          if (isRequired)
+            TextSpan(
+              text: ' *',
+              style: TextStyle(color: colorScheme.error, fontSize: 14),
+            ),
+        ],
       ),
     );
   }
@@ -953,44 +961,44 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        color: colorScheme.onSurfaceVariant.withOpacity(0.4),
+        color: colorScheme.onSurfaceVariant.withOpacity(0.5),
         fontSize: 14,
       ),
       filled: true,
       fillColor: isLocked
-          ? colorScheme.surface.withOpacity(0.5)
-          : colorScheme.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          ? colorScheme.surfaceContainerHighest.withOpacity(0.3)
+          : colorScheme.surfaceContainerHighest.withOpacity(0.1),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       isDense: true,
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withOpacity(0.4),
-        ),
+        borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.2)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withOpacity(0.4),
-        ),
+        borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.2)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(
           color: isLocked
-              ? colorScheme.outlineVariant.withOpacity(0.4)
+              ? colorScheme.outline.withOpacity(0.3)
               : colorScheme.primary,
+          width: 1.5,
         ),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Colors.redAccent),
+        borderSide: BorderSide(color: colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
     );
   }
 
-  /// Membuat teks dengan highlight ala pencarian Google
   Widget _buildHighlightedText(
     String text,
     String keyword,
@@ -1002,7 +1010,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         style: TextStyle(
           color: colorScheme.onSurface,
           fontSize: 14,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
         ),
       );
     }
@@ -1021,7 +1029,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
             style: TextStyle(
               color: colorScheme.onSurface,
               fontSize: 14,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
         );
@@ -1034,7 +1042,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
             style: TextStyle(
               color: colorScheme.onSurface,
               fontSize: 14,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
         );
@@ -1043,10 +1051,10 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         TextSpan(
           text: text.substring(index, index + keyword.length),
           style: TextStyle(
-            color: Colors.yellowAccent,
-            backgroundColor: Colors.yellow.withOpacity(0.2),
+            color: colorScheme.onPrimary,
+            backgroundColor: colorScheme.primary.withOpacity(0.8),
             fontSize: 14,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
           ),
         ),
       );

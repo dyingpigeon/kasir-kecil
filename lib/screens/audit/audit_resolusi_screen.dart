@@ -26,7 +26,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
   }
 
   bool _isResolved(Map<String, dynamic> item) {
-    // Cek dari activeAuditItems yang sudah di-refresh controller
     final updated = _produkController.activeAuditItems
         .where((i) => i['id'] == item['id'])
         .firstOrNull;
@@ -43,15 +42,23 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
       .length;
 
   Future<void> _tampilkanBottomSheet(Map<String, dynamic> item) async {
+    final colorScheme = Theme.of(context).colorScheme;
     final qtyDiff = (item['qty_diff'] as num).toDouble();
     final isKurang = qtyDiff < 0;
     final productName = item['product_name'] ?? 'Produk';
     final unit = item['unit'] ?? 'pcs';
     final alasanController = TextEditingController();
 
+    // Warna untuk stok kurang/lebih
+    final diffColor = isKurang ? colorScheme.tertiary : colorScheme.primary;
+    final diffBgColor = isKurang
+        ? colorScheme.tertiaryContainer.withOpacity(0.4)
+        : colorScheme.primaryContainer.withOpacity(0.3);
+
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -63,9 +70,9 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
             Future<void> simpan() async {
               if (isKurang && alasanController.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Alasan wajib diisi'),
-                    backgroundColor: Colors.red,
+                  SnackBar(
+                    content: const Text('Alasan wajib diisi'),
+                    backgroundColor: colorScheme.error,
                   ),
                 );
                 return;
@@ -93,7 +100,7 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Gagal: $e'),
-                      backgroundColor: Colors.red,
+                      backgroundColor: colorScheme.error,
                     ),
                   );
                 }
@@ -119,22 +126,23 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: colorScheme.outlineVariant,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Judul
+                  // Judul produk
                   Text(
                     productName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
 
                   // Info selisih
                   Container(
@@ -143,36 +151,28 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: isKurang
-                          ? Colors.orange.shade50
-                          : Colors.blue.shade50,
+                      color: diffBgColor,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isKurang
-                            ? Colors.orange.shade200
-                            : Colors.blue.shade200,
-                      ),
+                      border: Border.all(color: diffColor),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           isKurang ? Icons.trending_down : Icons.trending_up,
-                          color: isKurang
-                              ? Colors.orange.shade700
-                              : Colors.blue.shade700,
+                          color: diffColor,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          isKurang
-                              ? 'Stok kurang ${qtyDiff.abs().toInt()} $unit — akan dipotong FIFO'
-                              : 'Stok lebih ${qtyDiff.toInt()} $unit — akan ditambah ke batch terbaru',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: isKurang
-                                ? Colors.orange.shade700
-                                : Colors.blue.shade700,
+                        Flexible(
+                          child: Text(
+                            isKurang
+                                ? 'Stok kurang ${qtyDiff.abs().toInt()} $unit — akan dipotong FIFO'
+                                : 'Stok lebih ${qtyDiff.toInt()} $unit — akan ditambah ke batch terbaru',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: diffColor,
+                            ),
                           ),
                         ),
                       ],
@@ -183,21 +183,38 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                   // Input alasan
                   Text(
                     isKurang ? 'Alasan *' : 'Alasan (opsional)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: alasanController,
                     maxLines: 3,
+                    style: TextStyle(color: colorScheme.onSurface),
                     decoration: InputDecoration(
                       hintText: isKurang
                           ? 'Contoh: Barang rusak, kadaluarsa, selisih hitung...'
                           : 'Contoh: Temuan stok lama, salah input sebelumnya...',
+                      hintStyle: TextStyle(color: colorScheme.outline),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: colorScheme.outline),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: colorScheme.primary,
+                          width: 2,
+                        ),
                       ),
                       contentPadding: const EdgeInsets.all(12),
                     ),
@@ -205,28 +222,35 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Tombol
+                  // Tombol aksi
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: isSimpaning ? null : simpan,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: isKurang ? Colors.orange : null,
+                        backgroundColor: isKurang ? diffColor : null,
                       ),
                       child: isSimpaning
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: isKurang
+                                    ? colorScheme.onTertiary
+                                    : colorScheme.onPrimary,
                               ),
                             )
                           : Text(
                               isKurang
                                   ? 'Koreksi & Potong Stok'
                                   : 'Koreksi & Tambah Stok',
+                              style: TextStyle(
+                                color: isKurang
+                                    ? colorScheme.onTertiary
+                                    : colorScheme.onPrimary,
+                              ),
                             ),
                     ),
                   ),
@@ -244,12 +268,27 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Resolusi Selisih'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: colorScheme.outlineVariant),
+        backgroundColor: colorScheme.surface,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_ios_new,
+            size: 18,
+            color: colorScheme.onSurface,
+          ),
+          onPressed: () => Navigator.pop(context),
         ),
+        title: Text(
+          'Resolusi Selisih',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+          ),
+        ),
+        centerTitle: true,
       ),
       body: ListenableBuilder(
         listenable: _produkController,
@@ -286,16 +325,35 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                     final resolved = _isResolved(item);
                     final unit = item['unit'] ?? 'pcs';
 
+                    // Tentukan warna berdasarkan status dan selisih
+                    final Color borderColor;
+                    final Color textColor;
+                    final Widget? trailing;
+
+                    if (resolved) {
+                      borderColor = colorScheme.primary.withOpacity(0.4);
+                      textColor = colorScheme.primary;
+                      trailing = Icon(
+                        Icons.check_circle,
+                        color: colorScheme.primary,
+                      );
+                    } else {
+                      borderColor = colorScheme.outlineVariant;
+                      textColor = isKurang
+                          ? colorScheme.tertiary
+                          : colorScheme.primary;
+                      trailing = Icon(
+                        Icons.chevron_right,
+                        color: colorScheme.onSurfaceVariant,
+                      );
+                    }
+
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: resolved
-                              ? Colors.green.shade200
-                              : colorScheme.outlineVariant,
-                        ),
+                        side: BorderSide(color: borderColor),
                       ),
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -315,23 +373,11 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                           'Selisih ${qtyDiff > 0 ? "+" : ""}${qtyDiff.toInt()} $unit',
                           style: TextStyle(
                             fontSize: 13,
-                            color: resolved
-                                ? Colors.green.shade600
-                                : isKurang
-                                ? Colors.orange.shade700
-                                : Colors.blue.shade700,
+                            color: textColor,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        trailing: resolved
-                            ? Icon(
-                                Icons.check_circle,
-                                color: Colors.green.shade600,
-                              )
-                            : Icon(
-                                Icons.chevron_right,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                        trailing: trailing,
                         onTap: resolved
                             ? null
                             : () => _tampilkanBottomSheet(item),
@@ -354,7 +400,7 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                         label: const Text('Semua Selesai — Tutup'),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: Colors.green,
+                          backgroundColor: colorScheme.primary,
                         ),
                       ),
                     ),

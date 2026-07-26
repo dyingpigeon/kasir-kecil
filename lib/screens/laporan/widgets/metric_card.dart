@@ -15,7 +15,7 @@ class MetricCard extends StatelessWidget {
     required this.title,
     required this.value,
     this.subtitle = "",
-    this.subtitleColor = Colors.grey, // Fallback bawaan
+    this.subtitleColor = Colors.grey,
     this.valueColor,
   });
 
@@ -23,8 +23,9 @@ class MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Mapping warna bawaan ke colorScheme agar konsisten
-    final actualSubtitleColor = subtitleColor == Colors.grey ? colorScheme.onSurfaceVariant : subtitleColor;
+    final actualSubtitleColor = subtitleColor == Colors.grey
+        ? colorScheme.onSurfaceVariant
+        : subtitleColor;
     final actualValueColor = valueColor ?? colorScheme.onSurface;
 
     return Container(
@@ -32,17 +33,23 @@ class MetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorScheme.outlineVariant), // 💡 Ditambahkan border tipis agar lebih berdimensi
+        // border: Border.all(
+        //   color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        // ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title, 
-            style: TextStyle(
-              color: colorScheme.onSurfaceVariant, 
-              fontSize: 13,
-            ),
+            title,
+            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
           ),
           const SizedBox(height: 6),
           Text(
@@ -50,17 +57,14 @@ class MetricCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: actualValueColor, // 💡 Mengikuti onSurface atau warna kustom
+              color: actualValueColor,
             ),
           ),
           if (subtitle.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: TextStyle(
-                color: actualSubtitleColor, 
-                fontSize: 12,
-              ),
+              style: TextStyle(color: actualSubtitleColor, fontSize: 12),
             ),
           ],
         ],

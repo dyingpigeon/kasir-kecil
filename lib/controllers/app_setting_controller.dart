@@ -1,8 +1,8 @@
 // lib/controllers/app_setting_controller.dart
 
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/database/database_helper_new.dart';
-import 'package:kasir_kecil/utils/notification_service.dart';
+import 'package:kasir_kecil/database/database_helper.dart'; // ← tetap, asal file lama sudah dihapus
+import 'package:kasir_kecil/services/local/notification_service.dart';
 
 class AppSettingController extends ChangeNotifier {
   bool _isLoading = false;
@@ -11,20 +11,16 @@ class AppSettingController extends ChangeNotifier {
   // ==========================================
   // 1. STATE / VARIABEL PENGATURAN
   // ==========================================
-
-  // Profil Toko
   String _storeName = 'Padeharang Copy Center';
   String _storeAddress = 'Jl. Contoh No. 1 Pontianak';
   String _storePhone = '0812-xxxx-xxxx';
   String _storeLogoPath = '';
 
-  // Preferensi Tampilan
   String _currencySymbol = 'Rp';
   String _dateFormat = 'DD MMM YYYY';
   String _timeFormat = '24h';
   bool _showPeriodComparison = true;
 
-  // Keamanan & Notifikasi
   int _lowStockThreshold = 5;
   bool _appLockEnabled = false;
   int _appLockTimeoutMins = 15;
@@ -35,7 +31,6 @@ class AppSettingController extends ChangeNotifier {
   bool _notifClosingReminder = true;
   String _notifClosingTime = '20:00';
 
-  // Backup Data & Cloud Google
   int _backupFrequency = 2;
   String _backupTime1 = '08:00';
   String _backupTime2 = '20:00';
@@ -45,7 +40,6 @@ class AppSettingController extends ChangeNotifier {
   // ==========================================
   // 2. GETTERS
   // ==========================================
-
   String get storeName => _storeName;
   String get storeAddress => _storeAddress;
   String get storePhone => _storePhone;
@@ -85,56 +79,76 @@ class AppSettingController extends ChangeNotifier {
 
       // 1. Profil Toko
       _storeName =
-          await dbHelper.getSetting('store_name') ?? 'Padeharang Copy Center';
+          await dbHelper.setting.get('store_name') ??
+          'Padeharang Copy Center'; // ← berubah
       _storeAddress =
-          await dbHelper.getSetting('store_address') ??
+          await dbHelper.setting.get('store_address') ?? // ← berubah
           'Jl. Contoh No. 1 Pontianak';
       _storePhone =
-          await dbHelper.getSetting('store_phone') ?? '0812-xxxx-xxxx';
-      _storeLogoPath = await dbHelper.getSetting('store_logo_path') ?? '';
+          await dbHelper.setting.get('store_phone') ??
+          '0812-xxxx-xxxx'; // ← berubah
+      _storeLogoPath =
+          await dbHelper.setting.get('store_logo_path') ?? ''; // ← berubah
 
       // 2. Preferensi Tampilan
-      _currencySymbol = await dbHelper.getSetting('currency_symbol') ?? 'Rp';
-      _dateFormat = await dbHelper.getSetting('date_format') ?? 'DD MMM YYYY';
-      _timeFormat = await dbHelper.getSetting('time_format') ?? '24h';
+      _currencySymbol =
+          await dbHelper.setting.get('currency_symbol') ?? 'Rp'; // ← berubah
+      _dateFormat =
+          await dbHelper.setting.get('date_format') ??
+          'DD MMM YYYY'; // ← berubah
+      _timeFormat =
+          await dbHelper.setting.get('time_format') ?? '24h'; // ← berubah
       _showPeriodComparison =
-          (await dbHelper.getSetting('show_period_comparison')) == '1';
+          (await dbHelper.setting.get('show_period_comparison')) ==
+          '1'; // ← berubah
 
       // 3. Keamanan & Notifikasi
       _lowStockThreshold =
           int.tryParse(
-            await dbHelper.getSetting('low_stock_threshold') ?? '',
+            await dbHelper.setting.get('low_stock_threshold') ??
+                '', // ← berubah
           ) ??
           5;
-      _appLockEnabled = (await dbHelper.getSetting('app_lock_enabled')) == '1';
+      _appLockEnabled =
+          (await dbHelper.setting.get('app_lock_enabled')) == '1'; // ← berubah
       _appLockTimeoutMins =
           int.tryParse(
-            await dbHelper.getSetting('app_lock_timeout_mins') ?? '',
+            await dbHelper.setting.get('app_lock_timeout_mins') ??
+                '', // ← berubah
           ) ??
           15;
 
-      _notifLowStock = (await dbHelper.getSetting('notif_low_stock')) == '1';
+      _notifLowStock =
+          (await dbHelper.setting.get('notif_low_stock')) == '1'; // ← berubah
       _notifOutOfStock =
-          (await dbHelper.getSetting('notif_out_of_stock')) == '1';
+          (await dbHelper.setting.get('notif_out_of_stock')) ==
+          '1'; // ← berubah
       _notifBackupFailed =
-          (await dbHelper.getSetting('notif_backup_failed')) == '1';
+          (await dbHelper.setting.get('notif_backup_failed')) ==
+          '1'; // ← berubah
       _notifClosingReminder =
-          (await dbHelper.getSetting('notif_closing_reminder')) == '1';
+          (await dbHelper.setting.get('notif_closing_reminder')) ==
+          '1'; // ← berubah
       _notifClosingTime =
-          await dbHelper.getSetting('notif_closing_time') ?? '20:00';
+          await dbHelper.setting.get('notif_closing_time') ??
+          '20:00'; // ← berubah
 
       // 4. Backup & Google Account
       _backupFrequency =
-          int.tryParse(await dbHelper.getSetting('backup_frequency') ?? '') ??
+          int.tryParse(
+            await dbHelper.setting.get('backup_frequency') ?? '', // ← berubah
+          ) ??
           2;
-      _backupTime1 = await dbHelper.getSetting('backup_time_1') ?? '08:00';
-      _backupTime2 = await dbHelper.getSetting('backup_time_2') ?? '20:00';
+      _backupTime1 =
+          await dbHelper.setting.get('backup_time_1') ?? '08:00'; // ← berubah
+      _backupTime2 =
+          await dbHelper.setting.get('backup_time_2') ?? '20:00'; // ← berubah
       _googleAccountEmail =
-          await dbHelper.getSetting('google_account_email') ?? '';
+          await dbHelper.setting.get('google_account_email') ?? ''; // ← berubah
       _googleAccountName =
-          await dbHelper.getSetting('google_account_name') ?? '';
+          await dbHelper.setting.get('google_account_name') ?? ''; // ← berubah
 
-      // 🔵 SETELAH LOAD, PASTIKAN JADWAL OS SINKRON DENGAN DATABASE
+      // Sinkronkan jadwal OS dengan database
       await _sinkronkanJadwalReminder();
     } catch (e) {
       debugPrint("Error loading settings: $e");
@@ -148,42 +162,36 @@ class AppSettingController extends ChangeNotifier {
   // 4. PRIVATE HELPER - UPDATE VALUE
   // ==========================================
 
-  /// Private helper untuk update 1 nilai di database
   Future<void> _updateSettingValue(String key, String value) async {
-    await DatabaseHelperNew.instance.saveSetting(key, value);
+    await DatabaseHelperNew.instance.setting.save(key, value); // ← berubah
   }
 
   // ==========================================
-  // 5. NOTIFICATION TOGGLES (SPESIFIK PER JENIS)
+  // 5. NOTIFICATION TOGGLES
   // ==========================================
 
-  /// Toggle notifikasi Stok Rendah (INSTAN - tidak ada jadwal OS)
   Future<void> toggleNotifLowStock(bool aktif) async {
     await _updateSettingValue('notif_low_stock', aktif ? '1' : '0');
     _notifLowStock = aktif;
     notifyListeners();
   }
 
-  /// Toggle notifikasi Stok Habis (INSTAN - tidak ada jadwal OS)
   Future<void> toggleNotifOutOfStock(bool aktif) async {
     await _updateSettingValue('notif_out_of_stock', aktif ? '1' : '0');
     _notifOutOfStock = aktif;
     notifyListeners();
   }
 
-  /// Toggle notifikasi Backup Gagal (INSTAN - tidak ada jadwal OS)
   Future<void> toggleNotifBackupFailed(bool aktif) async {
     await _updateSettingValue('notif_backup_failed', aktif ? '1' : '0');
     _notifBackupFailed = aktif;
     notifyListeners();
   }
 
-  /// Toggle Reminder Tutup Buku (TERJADWAL - harus sinkron dengan OS)
   Future<void> toggleNotifClosingReminder(bool aktif) async {
     await _updateSettingValue('notif_closing_reminder', aktif ? '1' : '0');
     _notifClosingReminder = aktif;
 
-    // 🔵 KRITIS: Jadwal OS harus sinkron dengan database
     if (aktif) {
       await _pasangJadwalReminder();
     } else {
@@ -197,12 +205,10 @@ class AppSettingController extends ChangeNotifier {
   // 6. UPDATE NOTIFICATION TIME
   // ==========================================
 
-  /// Update jam reminder tutup buku
   Future<void> updateNotifClosingTime(String waktuBaru) async {
     await _updateSettingValue('notif_closing_time', waktuBaru);
     _notifClosingTime = waktuBaru;
 
-    // Kalau reminder sedang aktif, jadwal LAMA harus diganti ke jam baru
     if (_notifClosingReminder) {
       await _pasangJadwalReminder();
     }
@@ -287,8 +293,6 @@ class AppSettingController extends ChangeNotifier {
   // 11. PRIVATE - SINCRONIZE REMINDER SCHEDULE
   // ==========================================
 
-  /// Sinkronkan jadwal OS dengan database
-  /// Dipanggil saat loadAllSettings() selesai
   Future<void> _sinkronkanJadwalReminder() async {
     if (_notifClosingReminder) {
       await _pasangJadwalReminder();
@@ -297,11 +301,10 @@ class AppSettingController extends ChangeNotifier {
     }
   }
 
-  /// Pasang jadwal reminder tutup buku
   Future<void> _pasangJadwalReminder() async {
     final waktu = _notifClosingTime.split(':');
     await NotificationService.instance.jadwalkanNotifikasiHarian(
-      id: 888, // ID tetap supaya menimpa jadwal lama
+      id: 888,
       judul: 'Waktunya Tutup Buku 📊',
       isi: 'Jangan lupa rekap transaksi hari ini sebelum tutup toko.',
       jam: int.parse(waktu[0]),
@@ -311,18 +314,11 @@ class AppSettingController extends ChangeNotifier {
   }
 
   // ==========================================
-  // 12. UTILITY - UNTUK KEPERLUAN LAIN
+  // 12. UTILITY
   // ==========================================
 
-  /// Cek apakah notifikasi stok rendah boleh ditampilkan
   bool get canShowLowStockNotification => _notifLowStock;
-
-  /// Cek apakah notifikasi stok habis boleh ditampilkan
   bool get canShowOutOfStockNotification => _notifOutOfStock;
-
-  /// Cek apakah notifikasi backup gagal boleh ditampilkan
   bool get canShowBackupFailedNotification => _notifBackupFailed;
-
-  /// Cek apakah reminder tutup buku aktif
   bool get isClosingReminderActive => _notifClosingReminder;
 }

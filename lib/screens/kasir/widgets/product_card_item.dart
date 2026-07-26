@@ -83,6 +83,7 @@ class _ProductCardItemState extends State<ProductCardItem> {
       leadingIcon: widget.iconData,
       leadingIconColor: widget.iconColor,
       onTap: widget.onAddTap,
+      showShadow: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

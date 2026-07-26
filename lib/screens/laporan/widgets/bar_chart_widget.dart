@@ -28,7 +28,14 @@ class BarChartWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant), // 💡 Menambah aksen kontur border
+        // border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,7 +43,7 @@ class BarChartWidget extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              color: colorScheme.onSurfaceVariant, // 💡 Pengganti Colors.grey
+              color: colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -58,7 +65,7 @@ class BarChartWidget extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isLast
                             ? colorScheme.primary
-                            : colorScheme.surfaceContainerHighest, // 💡 Pengganti warna statis 1E2036
+                            : colorScheme.surfaceContainerHighest,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),
@@ -85,7 +92,7 @@ class BarChartWidget extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest, // 💡 Penyelarasan dot legenda
+                    color: colorScheme.surfaceContainerHighest,
                     shape: BoxShape.circle,
                   ),
                 ),

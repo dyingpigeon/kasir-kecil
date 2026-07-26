@@ -1,14 +1,16 @@
+// lib/screens/setting/setting_screen.dart
+
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/screens/setting/notifcation_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:kasir_kecil/controllers/app_setting_controller.dart';
 import 'package:kasir_kecil/utils/printer_manager.dart';
 import 'package:kasir_kecil/widgets/card.dart';
 import 'package:kasir_kecil/widgets/header.dart';
-import 'package:kasir_kecil/controllers/app_setting_controller.dart'; // Sesuaikan path ini
+import 'package:kasir_kecil/services/local/notification_service.dart';
 import 'printer_screen.dart';
 import 'backup_data_screen.dart';
-
-import 'package:kasir_kecil/utils/notification_service.dart';
+import 'security_screen.dart';
+import 'notifcation_screen.dart';
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -20,19 +22,10 @@ class SettingScreen extends StatefulWidget {
 class _SettingScreenState extends State<SettingScreen> {
   bool _isPrinterConnected = false;
 
-  // 💡 Deklarasi controller menggunakan late final
-  late final AppSettingController _settingController;
-
   @override
   void initState() {
     super.initState();
     _checkPrinterStatus();
-
-    // 💡 Inisialisasi data sesuai pola yang kamu inginkan
-    _settingController = context.read<AppSettingController>();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _settingController.loadAllSettings();
-    });
   }
 
   void _checkPrinterStatus() {
@@ -44,14 +37,12 @@ class _SettingScreenState extends State<SettingScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final controller = context.watch<AppSettingController>();
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            // ==========================================
-            // ZONA 1: CUSTOM HEADER (STIKY/DIAM)
-            // ==========================================
             Padding(
               padding: const EdgeInsets.only(
                 left: 16.0,
@@ -77,13 +68,10 @@ class _SettingScreenState extends State<SettingScreen> {
               ),
             ),
 
-            // ==========================================
-            // ZONA UTAMA: DAFTAR PENGATURAN (SCROLLABLE)
-            // ==========================================
             Expanded(
-              // 💡 Menggunakan Consumer untuk mendengarkan perubahan data secara spesifik
-              child: Consumer<AppSettingController>(
-                builder: (context, controller, child) {
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, child) {
                   if (controller.isLoading) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -105,6 +93,10 @@ class _SettingScreenState extends State<SettingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // ... isi sama persis seperti sebelumnya ...
+                        // (BaseProductCard profile, TOKO, KEAMANAN, dll.)
+
+                        // PROFILE
                         BaseProductCard(
                           title: profileTitle,
                           subtitle: profileSubtitle,
@@ -130,6 +122,7 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 24),
 
+                        // TOKO
                         _buildSectionTitle('TOKO', colorScheme),
                         _buildSettingTile(
                           colorScheme: colorScheme,
@@ -140,6 +133,7 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 24),
 
+                        // KEAMANAN & DATA
                         _buildSectionTitle('KEAMANAN & DATA', colorScheme),
                         _buildSettingTile(
                           colorScheme: colorScheme,
@@ -148,7 +142,14 @@ class _SettingScreenState extends State<SettingScreen> {
                           subtitle: controller.appLockEnabled
                               ? 'App Lock Aktif (${controller.appLockTimeoutMins} m)'
                               : 'App lock, timeout, log aktivitas',
-                          onTap: () {},
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const SecurityScreen(),
+                              ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 6),
                         _buildSettingTile(
@@ -161,7 +162,8 @@ class _SettingScreenState extends State<SettingScreen> {
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => NotificationScreen(),
+                                builder: (context) =>
+                                    const NotificationScreen(),
                               ),
                             );
                           },
@@ -185,6 +187,7 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 24),
 
+                        // PERANGKAT
                         _buildSectionTitle('PERANGKAT', colorScheme),
                         _buildSettingTile(
                           colorScheme: colorScheme,
@@ -205,6 +208,7 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 24),
 
+                        // APLIKASI
                         _buildSectionTitle('APLIKASI', colorScheme),
                         _buildSettingTile(
                           colorScheme: colorScheme,
@@ -228,62 +232,7 @@ class _SettingScreenState extends State<SettingScreen> {
                           ),
                         ),
                         const SizedBox(height: 20),
-
-                        ElevatedButton(
-                          onPressed: () async {
-                            final granted = await NotificationService.instance
-                                .mintaIzinNotifikasi();
-                            if (!granted) return;
-
-                            final targetMenit = DateTime.now().add(
-                              const Duration(minutes: 1),
-                            );
-                            await NotificationService.instance
-                                .jadwalkanNotifikasiHarian(
-                                  id: 888,
-                                  judul: 'Waktunya Tutup Buku 📊',
-                                  isi: 'Jangan lupa rekap transaksi hari ini.',
-                                  jam: targetMenit.hour,
-                                  menit: targetMenit.minute,
-                                  type: NotificationType.closingReminder,
-                                );
-
-                            // Cek langsung apakah log sudah masuk
-                            final riwayat = await NotificationService.instance
-                                .getRiwayatNotifikasi();
-                            print("📋 Total log sekarang: ${riwayat.length}");
-                            for (final r in riwayat) {
-                              print(
-                                "  - ${r['title']}: ${r['message']} (${r['created_at']})",
-                              );
-                            }
-                          },
-                          child: const Text("Tes Jadwal + Cek Log"),
-                        ),
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                          onPressed: () async {
-                            final sekarang = DateTime.now();
-                            final targetMenit = sekarang.add(
-                              const Duration(minutes: 1),
-                            );
-
-                            await NotificationService.instance
-                                .jadwalkanNotifikasiHarian(
-                                  id: 888,
-                                  judul: 'Tes Reminder Terjadwal',
-                                  isi:
-                                      'Ini notifikasi yang dijadwalkan 1 menit dari sekarang.',
-                                  jam: targetMenit.hour,
-                                  menit: targetMenit.minute,
-                                  type: NotificationType.closingReminder,
-                                );
-                            print(
-                              "✅ Jadwal dipasang untuk ${targetMenit.hour}:${targetMenit.minute}",
-                            );
-                          },
-                          child: const Text("Tes Jadwal (1 menit lagi)"),
-                        ),
+                        // ... tombol test notif ...
                       ],
                     ),
                   );
@@ -296,6 +245,7 @@ class _SettingScreenState extends State<SettingScreen> {
     );
   }
 
+  // Widget helpers tetap sama
   Widget _buildSectionTitle(String title, ColorScheme colorScheme) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),

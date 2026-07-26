@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/database/database_helper_new.dart';
-import 'package:kasir_kecil/utils/notification_service.dart';
+import 'package:kasir_kecil/database/database_helper.dart';
+import 'package:kasir_kecil/database/core/database_core.dart';
+import 'package:kasir_kecil/services/local/notification_service.dart';
 
 class ProdukController extends ChangeNotifier {
   // =======================================================================
@@ -147,7 +148,7 @@ class ProdukController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final setting = await db.query(
       'app_settings',
@@ -166,7 +167,8 @@ class ProdukController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    _katalogProduk = await DatabaseHelperNew.instance.getProductStockCatalog();
+    _katalogProduk = await DatabaseHelperNew.instance.product
+        .getProductStockCatalog();
 
     _isLoading = false;
     await _cekDanKirimNotifStok();
@@ -178,7 +180,7 @@ class ProdukController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     // 1. Data master produk
     final prodData = await db.query(
@@ -240,7 +242,7 @@ class ProdukController extends ChangeNotifier {
     _isFmcgLoading = true;
     notifyListeners();
 
-    _fmcgList = await DatabaseHelperNew.instance.getFmcgProducts();
+    _fmcgList = await DatabaseHelperNew.instance.product.getFmcgProducts();
 
     _isFmcgLoading = false;
     notifyListeners();
@@ -248,7 +250,9 @@ class ProdukController extends ChangeNotifier {
 
   Future<Map<String, dynamic>?> getProductRestockData(int productId) async {
     try {
-      return await DatabaseHelperNew.instance.getProductRestockData(productId);
+      return await DatabaseHelperNew.instance.product.getProductRestockData(
+        productId,
+      );
     } catch (e) {
       debugPrint("Gagal mengambil data restock: $e");
       return null;
@@ -293,7 +297,7 @@ class ProdukController extends ChangeNotifier {
   // =======================================================================
 
   Future<Map<String, dynamic>> checkDuplicateBarcode(String barcode) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final fromProducts = await db.query(
       'products',
@@ -341,7 +345,7 @@ class ProdukController extends ChangeNotifier {
     required String barcode,
     String? catatan,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.insert('barcode_aliases', {
       'product_id': productId,
       'barcode': barcode,
@@ -365,7 +369,7 @@ class ProdukController extends ChangeNotifier {
     String unit = 'pcs',
     String? manufacturer,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.transaction((txn) async {
       int productId = await txn.insert('products', {
@@ -400,7 +404,7 @@ class ProdukController extends ChangeNotifier {
     int? categoryId,
     String? catatanOpsional,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.transaction((txn) async {
       int productId = await txn.insert('products', {
@@ -429,7 +433,7 @@ class ProdukController extends ChangeNotifier {
     String? barcode,
     int? categoryId,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final prodLama = await db.query(
       'products',
@@ -482,7 +486,7 @@ class ProdukController extends ChangeNotifier {
   }) async {
     if (batchIdsDipertahankan.isEmpty) return;
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.transaction((txn) async {
       for (final batchId in batchIdsDipertahankan) {
@@ -503,7 +507,7 @@ class ProdukController extends ChangeNotifier {
   }
 
   Future<void> hapusProduk(int productId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.update(
       'products',
       {'is_active': 0, 'updated_at': DateTime.now().toLocal().toString()},
@@ -526,7 +530,7 @@ class ProdukController extends ChangeNotifier {
     String? tanggalMasuk,
     double? sellPriceOverride,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final prodData = await db.query(
       'products',
@@ -595,7 +599,7 @@ class ProdukController extends ChangeNotifier {
       'Jika tidak ikut harga default, hargaLamaManual wajib diisi',
     );
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final Map<String, dynamic> dataUpdate = {
       'sell_price': ikutHargaDefault ? null : hargaLamaManual,
@@ -624,7 +628,7 @@ class ProdukController extends ChangeNotifier {
     required double qtyAktual,
     required String alasan,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.transaction((txn) async {
       await txn.insert('correction_logs', {
@@ -660,7 +664,7 @@ class ProdukController extends ChangeNotifier {
     required String catatan,
     int? auditId,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.transaction((txn) async {
       await txn.insert('loss_logs', {
@@ -694,7 +698,7 @@ class ProdukController extends ChangeNotifier {
     required int productId,
     required String isiCatatan,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.insert('product_notes', {
       'product_id': productId,
       'note': isiCatatan,
@@ -707,7 +711,7 @@ class ProdukController extends ChangeNotifier {
     required int productId,
     required String isiBaruCatatan,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.update(
       'product_notes',
       {
@@ -724,7 +728,7 @@ class ProdukController extends ChangeNotifier {
     required int noteId,
     required int productId,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     await db.delete('product_notes', where: 'id = ?', whereArgs: [noteId]);
     await loadProductDetails(productId);
   }
@@ -739,7 +743,7 @@ class ProdukController extends ChangeNotifier {
       await batalkanAudit(_activeAuditId!);
     }
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final produkFisik = await db.query(
       'products',
@@ -781,7 +785,7 @@ class ProdukController extends ChangeNotifier {
     required double qtySystem,
     required double qtyPhysical,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     double diff = qtyPhysical - qtySystem;
 
     await db.update(
@@ -817,7 +821,7 @@ class ProdukController extends ChangeNotifier {
     required int auditId,
     required int auditItemId,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.update(
       'audit_items',
@@ -840,7 +844,7 @@ class ProdukController extends ChangeNotifier {
   }
 
   Future<void> selesaikanAudit(int auditId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final lossData = await db.rawQuery(
       'SELECT COALESCE(SUM(total_loss), 0) as total FROM loss_logs WHERE audit_id = ?',
@@ -868,7 +872,7 @@ class ProdukController extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> loadAuditItems(int auditId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     return await db.rawQuery(
       '''
       SELECT ai.*, p.name as product_name, p.unit, p.category_id
@@ -881,7 +885,7 @@ class ProdukController extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> loadRiwayatAudit() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     return await db.query(
       'audit_sessions',
       where: "status != 'in_progress'",
@@ -924,7 +928,7 @@ class ProdukController extends ChangeNotifier {
 
   // Cek apakah ada audit yang sedang berjalan
   Future<bool> cekAuditBerjalan() async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     final result = await db.query(
       'audit_sessions',
@@ -954,7 +958,7 @@ class ProdukController extends ChangeNotifier {
 
   // Batalkan audit
   Future<void> batalkanAudit(int auditId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
 
     await db.update(
       'audit_sessions',
@@ -994,7 +998,7 @@ class ProdukController extends ChangeNotifier {
       );
     }
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final now = DateTime.now().toLocal().toString();
 
     await db.transaction((txn) async {
@@ -1147,7 +1151,7 @@ class ProdukController extends ChangeNotifier {
   /// controller tidak boleh import controller lain.
   Future<void> _cekDanKirimNotifStok() async {
     // Baca setting notif dan threshold langsung dari app_settings di DB
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final rows = await db.query(
       'app_settings',
       where: "key IN (?, ?, ?)",
@@ -1225,7 +1229,7 @@ class ProdukController extends ChangeNotifier {
     required NotificationType type,
     required int refId,
   }) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final hariIni = DateTime.now().toLocal().toString().substring(0, 10);
 
     final result = await db.query(

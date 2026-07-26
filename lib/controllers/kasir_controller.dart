@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:kasir_kecil/database/database_helper_new.dart';
+// import 'package:kasir_kecil/database/database_helper.dart';
+import 'package:kasir_kecil/database/core/database_core.dart';
 
 class KasirController extends ChangeNotifier {
   final VoidCallback? onStokBerubah;
@@ -129,7 +130,7 @@ class KasirController extends ChangeNotifier {
       return;
     }
 
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final batches = await db.query(
       'stock_batches',
       where: 'product_id = ? AND qty_remaining > 0',
@@ -196,6 +197,45 @@ class KasirController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cari produk by barcode lalu tambah ke keranjang.
+  /// Dipanggil dari scan kamera maupun external HID scanner.
+  /// Return: pesan error kalau gagal, null kalau berhasil.
+  Future<String?> tambahProdukByBarcode(String barcode) async {
+    final db = await DatabaseCore.instance.database;
+
+    // 1. Cari di product_stock (view) supaya stock_qty sudah terhitung
+    final results = await db.query(
+      'product_stock',
+      where: 'barcode = ?',
+      whereArgs: [barcode],
+      limit: 1,
+    );
+
+    if (results.isEmpty) {
+      return 'Produk dengan barcode $barcode tidak ditemukan';
+    }
+
+    final produk = results.first;
+
+    // 2. Cek stok untuk produk fisik
+    if (produk['type'] == 'physical') {
+      final int stok = (produk['stock_qty'] as num? ?? 0).toInt();
+      if (stok <= 0) {
+        return '${produk['name']}: stok habis';
+      }
+    }
+
+    // 3. Tambah ke keranjang — pakai method yang sudah ada
+    await tambahProdukKeKeranjang(
+      productId: produk['id'] as int,
+      productName: produk['name'] as String,
+      productType: produk['type'] as String,
+      defaultSellPrice: (produk['sell_price'] as num).toDouble(),
+    );
+
+    return null; // null = sukses
+  }
+
   // =======================================================================
   // 4. LAYAR PEMBAYARAN (KEYPAD NYATA)
   // =======================================================================
@@ -252,7 +292,7 @@ class KasirController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final db = await DatabaseHelperNew.instance.database;
+      final db = await DatabaseCore.instance.database;
       String invoiceNumber = _generateInvoiceNumber();
       double totalHpp = 0;
       double grossProfit = 0;
@@ -407,7 +447,7 @@ class KasirController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final db = await DatabaseHelperNew.instance.database;
+      final db = await DatabaseCore.instance.database;
 
       await db.transaction((txn) async {
         await txn.update(
@@ -477,7 +517,7 @@ class KasirController extends ChangeNotifier {
   // =======================================================================
 
   Future<Map<String, dynamic>> _getPreviewBatchData(int productId) async {
-    final db = await DatabaseHelperNew.instance.database;
+    final db = await DatabaseCore.instance.database;
     final batches = await db.query(
       'stock_batches',
       where: 'product_id = ? AND qty_remaining > 0',

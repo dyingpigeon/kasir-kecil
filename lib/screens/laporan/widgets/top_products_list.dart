@@ -21,7 +21,13 @@ class TopProductsList extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant), // 💡 Ditambahkan border tipis agar senada dengan kartu lainnya
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -29,7 +35,7 @@ class TopProductsList extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              color: colorScheme.onSurfaceVariant, // 💡 Pengganti Colors.grey
+              color: colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -53,7 +59,7 @@ class TopProductsList extends StatelessWidget {
                     child: Text(
                       prod['name'],
                       style: TextStyle(
-                        color: colorScheme.onSurface, // 💡 Pengganti Colors.white
+                        color: colorScheme.onSurface,
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
@@ -70,7 +76,7 @@ class TopProductsList extends StatelessWidget {
                       prod['total'],
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        color: colorScheme.onSurface, // 💡 Pengganti Colors.white
+                        color: colorScheme.onSurface,
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),

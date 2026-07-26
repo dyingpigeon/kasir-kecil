@@ -7,7 +7,7 @@ import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'package:kasir_kecil/controllers/printer_controller.dart';
 
 // Import Widget & Database
-import 'package:kasir_kecil/database/database_helper_new.dart';
+import 'package:kasir_kecil/database/database_helper.dart';
 import 'package:kasir_kecil/widgets/header.dart';
 import 'package:kasir_kecil/widgets/custom_confirm_dialog.dart';
 import 'widgets/keranjang_section.dart';
@@ -16,7 +16,7 @@ import 'widgets/testing_db_panel.dart';
 import 'widgets/product_card_item.dart';
 import 'package:kasir_kecil/screens/produk/widgets/category_tabs_section.dart';
 import 'package:kasir_kecil/screens/pembayaran/pembayaran_screen.dart';
-import 'widgets/scanner_widget.dart';
+import '../../widgets/scanner_widget.dart';
 
 class KasirScreen extends StatefulWidget {
   const KasirScreen({super.key});
@@ -47,6 +47,10 @@ class _KasirScreenState extends State<KasirScreen> {
     "Kebutuhan",
   ];
 
+  // Tambah di bagian state variables
+  final FocusNode _hidFocusNode = FocusNode();
+  final TextEditingController _hidBuffer = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +74,8 @@ class _KasirScreenState extends State<KasirScreen> {
   @override
   void dispose() {
     _kasirController.dispose();
+    _hidFocusNode.dispose(); // tambah ini
+    _hidBuffer.dispose();
     super.dispose();
   }
 
@@ -187,111 +193,166 @@ class _KasirScreenState extends State<KasirScreen> {
     );
   }
 
+  // Tambah method ini
+  Future<void> _handleBarcode(String barcode) async {
+    final trimmed = barcode.trim();
+    if (trimmed.isEmpty) return;
+
+    final error = await _kasirController.tambahProdukByBarcode(trimmed);
+
+    if (!mounted) return;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ Produk ditambahkan'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_kasirController, _produkController]),
-          builder: (context, child) {
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(
-                    left: 16.0,
-                    right: 16.0,
-                    top: 8.0,
-                    bottom: 4.0,
-                  ),
-                  child: CustomHeader(
-                    title: "Kasir",
-                    subtitle: "Minggu, 10 Mei 2026",
+      body: Stack(
+        children: [
+          // ── TextField tersembunyi untuk HID scanner ──
+          Positioned(
+            left: -500,
+            top: -500,
+            child: SizedBox(
+              width: 1,
+              height: 1,
+              child: TextField(
+                focusNode: _hidFocusNode,
+                controller: _hidBuffer,
+                autofocus: true,
+                onSubmitted: (val) {
+                  _handleBarcode(val);
+                  _hidBuffer.clear();
+                  // Kembalikan fokus supaya siap scan berikutnya
+                  Future.microtask(() => _hidFocusNode.requestFocus());
+                },
+              ),
+            ),
+          ),
 
-                    // ── INDIKATOR MENGGUNAKAN VARIABEL LOKAL ──
-                    indicators: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // ListenableBuilder akan me-rebuild bagian ini saja
-                        // setiap kali _printerController memanggil notifyListeners()
-                        ListenableBuilder(
-                          listenable: _printerController,
-                          builder: (context, child) {
-                            return IconButton(
-                              icon: Icon(
-                                _printerController.isConnected
-                                    ? Icons.print
-                                    : Icons.print_disabled,
-                                color: _printerController.isConnected
-                                    ? Colors.green
-                                    : colorScheme.onSurfaceVariant.withOpacity(
-                                        0.5,
-                                      ),
-                                size: 22,
-                              ),
-                              tooltip: _printerController.isConnected
-                                  ? 'Printer Terhubung'
-                                  : 'Printer Terputus',
-                              onPressed: () {
-                                // Contoh: Navigator.push ke PrinterScreen
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _kasirController,
+                _produkController,
+              ]),
+              builder: (context, child) {
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 16.0,
+                        right: 16.0,
+                        top: 8.0,
+                        bottom: 4.0,
+                      ),
+                      child: CustomHeader(
+                        title: "Kasir",
+                        subtitle: "Minggu, 10 Mei 2026",
+
+                        // ── INDIKATOR MENGGUNAKAN VARIABEL LOKAL ──
+                        indicators: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // ListenableBuilder akan me-rebuild bagian ini saja
+                            // setiap kali _printerController memanggil notifyListeners()
+                            ListenableBuilder(
+                              listenable: _printerController,
+                              builder: (context, child) {
+                                return IconButton(
+                                  icon: Icon(
+                                    _printerController.isConnected
+                                        ? Icons.print
+                                        : Icons.print_disabled,
+                                    color: _printerController.isConnected
+                                        ? Colors.green
+                                        : colorScheme.onSurfaceVariant
+                                              .withOpacity(0.5),
+                                    size: 22,
+                                  ),
+                                  tooltip: _printerController.isConnected
+                                      ? 'Printer Terhubung'
+                                      : 'Printer Terputus',
+                                  onPressed: () {
+                                    // Contoh: Navigator.push ke PrinterScreen
+                                  },
+                                );
                               },
-                            );
-                          },
+                            ),
+
+                            // Slot untuk CloudSyncController / Google Drive nanti
+                          ],
                         ),
 
-                        // Slot untuk CloudSyncController / Google Drive nanti
-                      ],
-                    ),
-
-                    // ─────────────────────────────────────────
-                    actionButton: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: () =>
-                              setState(() => _showTestingDB = !_showTestingDB),
-                          icon: Icon(
-                            Icons.bug_report_outlined,
-                            color: _showTestingDB
-                                ? Colors.redAccent
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          tooltip: "Test DB",
+                        // ─────────────────────────────────────────
+                        actionButton: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: () => setState(
+                                () => _showTestingDB = !_showTestingDB,
+                              ),
+                              icon: Icon(
+                                Icons.bug_report_outlined,
+                                color: _showTestingDB
+                                    ? Colors.redAccent
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                              tooltip: "Test DB",
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
 
-                // ==========================================
-                // ZONA SISIPAN: PANEL TESTING DB
-                // ==========================================
-                if (_showTestingDB)
-                  TestingDbPanel(
-                    onTestTap: () =>
-                        DatabaseHelperNew.instance.cekIsiTabelTransaksi(),
-                  ),
+                    // ==========================================
+                    // ZONA SISIPAN: PANEL TESTING DB
+                    // ==========================================
+                    if (_showTestingDB)
+                      TestingDbPanel(
+                        onTestTap: () => DatabaseHelperNew.instance.transaction
+                            .cekIsiTabelTransaksi(),
+                      ),
 
-                // ==========================================
-                // ZONA UTAMA: KATALOG PRODUK
-                // ==========================================
-                Expanded(child: _buildKatalogProduk(colorScheme)),
+                    // ==========================================
+                    // ZONA UTAMA: KATALOG PRODUK
+                    // ==========================================
+                    Expanded(child: _buildKatalogProduk(colorScheme)),
 
-                // ==========================================
-                // ZONA BAWAH: STICKY CHECKOUT BAR
-                // ==========================================
-                StickyCheckoutBar(
-                  totalItem: _kasirController.keranjang.length,
-                  totalBelanja: _kasirController.totalBelanja,
-                  onBayarTap: _navigasiKePembayaran,
-                  onDeleteTap: _konfirmasiHapusKeranjang,
-                  onRingkasanTap: _bukaLaciKeranjang,
-                ),
-              ],
-            );
-          },
-        ),
+                    // ==========================================
+                    // ZONA BAWAH: STICKY CHECKOUT BAR
+                    // ==========================================
+                    StickyCheckoutBar(
+                      totalItem: _kasirController.keranjang.length,
+                      totalBelanja: _kasirController.totalBelanja,
+                      onBayarTap: _navigasiKePembayaran,
+                      onDeleteTap: _konfirmasiHapusKeranjang,
+                      onRingkasanTap: _bukaLaciKeranjang,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -416,6 +477,7 @@ class _KasirScreenState extends State<KasirScreen> {
             onBarcodeDetected: (barcode) {
               // 1. Matikan kamera agar tidak scan terus menerus
               setState(() => _isKameraAktif = false);
+              _handleBarcode(barcode);
 
               // 2. Logika pencarian produk berdasarkan barcode
               print("Barcode terdeteksi: $barcode");
@@ -462,7 +524,7 @@ class _KasirScreenState extends State<KasirScreen> {
             ),
             sliver: SliverList.separated(
               itemCount: listProduk.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 1),
+              separatorBuilder: (context, index) => const SizedBox(height: 4),
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';

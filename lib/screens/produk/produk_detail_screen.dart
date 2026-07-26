@@ -23,13 +23,10 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   void initState() {
     super.initState();
 
-    // init controller
     _produkController = context.read<ProdukController>();
 
-    // init tab controller
     _tabController = TabController(length: 2, vsync: this);
 
-    // init product detail
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _produkController.loadProductDetails(widget.productId);
     });
@@ -44,25 +41,22 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = colorScheme.surface;
-    final cardColor = colorScheme.surfaceContainerHighest;
-    final primaryColor = colorScheme.primary;
 
     return ListenableBuilder(
       listenable: _produkController,
       builder: (context, child) {
         if (_produkController.isLoading) {
           return Scaffold(
-            backgroundColor: backgroundColor,
-            body: Center(child: CircularProgressIndicator(color: primaryColor)),
+            body: Center(
+              child: CircularProgressIndicator(color: colorScheme.primary),
+            ),
           );
         }
 
         final product = _produkController.selectedProduct;
         if (product == null || product.isEmpty) {
           return Scaffold(
-            backgroundColor: backgroundColor,
-            appBar: AppBar(backgroundColor: backgroundColor, elevation: 0),
+            appBar: AppBar(elevation: 0),
             body: Center(
               child: Text(
                 "Data produk tidak ditemukan.",
@@ -96,8 +90,6 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             ? "Rp ${activeBatchesList.first['purchase_price'] ?? '0'}"
             : "Rp 0";
 
-        // 🔴 V3: Ambil sell_price override dari batch FIFO aktif (batch pertama)
-        // null berarti batch itu tidak punya override — pakai harga default
         final double? activeBatchSellOverride =
             activeBatchesList.isNotEmpty && !isJasa
             ? (activeBatchesList.first['sell_price'] != null
@@ -105,16 +97,14 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                   : null)
             : null;
 
-        // Harga jual efektif yang akan dipakai kasir untuk batch aktif
         final double effectiveSellPrice =
             activeBatchSellOverride ?? defaultSellPriceDouble;
         final String effectiveSellPriceStr =
             "Rp ${effectiveSellPrice.toStringAsFixed(0)}";
 
         return Scaffold(
-          backgroundColor: backgroundColor,
           appBar: AppBar(
-            backgroundColor: backgroundColor,
+            backgroundColor: colorScheme.surface,
             elevation: 0,
             leading: IconButton(
               icon: Icon(
@@ -146,7 +136,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                 },
                 child: Text(
                   "Edit",
-                  style: TextStyle(color: primaryColor, fontSize: 16),
+                  style: TextStyle(
+                    color: colorScheme.primary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -160,8 +154,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(16),
+                    color: colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.outline.withOpacity(0.2),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,14 +212,13 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                           Container(
                             height: 30,
                             width: 1,
-                            color: colorScheme.outlineVariant,
+                            color: colorScheme.outline.withOpacity(0.3),
                             margin: const EdgeInsets.symmetric(horizontal: 12),
                           ),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                // 🔴 V3: Label berubah jika ada override
                                 Text(
                                   activeBatchSellOverride != null
                                       ? "Harga jual (batch ini)"
@@ -238,13 +234,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
-                                    // Warna berbeda jika ada override
                                     color: activeBatchSellOverride != null
-                                        ? Colors.orange
+                                        ? colorScheme.tertiary
                                         : colorScheme.onSurface,
                                   ),
                                 ),
-                                // 🔴 V3: Tampilkan harga default jika ada override
                                 if (activeBatchSellOverride != null) ...[
                                   const SizedBox(height: 2),
                                   Text(
@@ -262,7 +256,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                         ],
                       ),
 
-                      // 🔴 V3: Banner kecil jika batch aktif punya sell_price override
+                      // Banner override harga
                       if (activeBatchSellOverride != null && !isJasa) ...[
                         const SizedBox(height: 10),
                         Container(
@@ -271,18 +265,20 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withOpacity(0.12),
+                            color: colorScheme.tertiaryContainer.withOpacity(
+                              0.3,
+                            ),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: Colors.orange.withOpacity(0.3),
+                              color: colorScheme.tertiary.withOpacity(0.3),
                             ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.sell_outlined,
                                 size: 13,
-                                color: Colors.orange,
+                                color: colorScheme.tertiary,
                               ),
                               const SizedBox(width: 6),
                               Expanded(
@@ -290,9 +286,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                   "Batch aktif punya harga jual khusus. "
                                   "Kasir akan menagih $effectiveSellPriceStr, "
                                   "bukan $sellPrice (default).",
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.orange,
+                                    color: colorScheme.onSurface,
                                     height: 1.3,
                                   ),
                                 ),
@@ -305,7 +301,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                       if (!isJasa) ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12.0),
-                          child: Divider(color: colorScheme.outlineVariant),
+                          child: Divider(
+                            color: colorScheme.outline.withOpacity(0.2),
+                          ),
                         ),
                         _buildSegmentedProgressBar(
                           totalStock,
@@ -328,7 +326,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                 child: TabBar(
                   controller: _tabController,
                   labelStyle: const TextStyle(fontSize: 13),
-                  indicatorColor: primaryColor,
+                  indicatorColor: colorScheme.primary,
                   labelColor: colorScheme.onSurface,
                   unselectedLabelColor: colorScheme.onSurfaceVariant,
                   indicatorSize: TabBarIndicatorSize.tab,
@@ -344,20 +342,14 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                   controller: _tabController,
                   children: [
                     _buildStokBatchTab(
-                      cardColor,
                       productName,
                       totalStock,
                       activeBatchesList,
                       unitStr,
                       colorScheme,
-                      defaultSellPriceDouble, // 🔴 V3: kirim harga default
+                      defaultSellPriceDouble,
                     ),
-                    _buildInfoProdukTab(
-                      cardColor,
-                      product,
-                      productBarcode,
-                      colorScheme,
-                    ),
+                    _buildInfoProdukTab(product, productBarcode, colorScheme),
                   ],
                 ),
               ),
@@ -383,8 +375,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
           children: [
             Text(
               "$totalStock $unitStr total",
-              style: const TextStyle(
-                color: Colors.green,
+              style: TextStyle(
+                color: colorScheme.primary,
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
               ),
@@ -417,7 +409,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                   right: index == activeBatchesCount - 1 ? 0 : 4,
                 ),
                 decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
+                  color: colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: FractionallySizedBox(
@@ -425,7 +417,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                   widthFactor: fillRatio,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.green,
+                      color: colorScheme.primary,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -439,18 +431,17 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   }
 
   Widget _buildStokBatchTab(
-    Color cardColor,
     String productName,
     int totalStock,
     List<Map<String, dynamic>> batches,
     String unitStr,
     ColorScheme colorScheme,
-    double defaultSellPrice, // 🔴 V3
+    double defaultSellPrice,
   ) {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       children: [
-        ElevatedButton.icon(
+        OutlinedButton.icon(
           onPressed: () {
             final String lastModal = batches.isNotEmpty
                 ? "Rp ${batches.last['purchase_price'] ?? '0'}"
@@ -469,23 +460,20 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               ),
             );
           },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: cardColor,
-            foregroundColor: colorScheme.onSurface,
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: colorScheme.outlineVariant),
-            ),
-            elevation: 0,
-          ),
-          icon: Icon(Icons.add, size: 20, color: colorScheme.onSurface),
+          icon: Icon(Icons.add, size: 18, color: colorScheme.primary),
           label: Text(
             "Tambah batch restock",
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: colorScheme.onSurface,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            side: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
@@ -517,23 +505,20 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                 ? rawDate.substring(0, 10)
                 : rawDate;
 
-            // 🔴 V3: Cek apakah batch ini punya sell_price override
             final double? batchSellOverride = batch['sell_price'] != null
                 ? (batch['sell_price'] as num).toDouble()
                 : null;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                // Highlight tipis jika ada override harga
-                border: batchSellOverride != null
-                    ? Border.all(
-                        color: Colors.orange.withOpacity(0.4),
-                        width: 1,
-                      )
-                    : null,
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: batchSellOverride != null
+                      ? colorScheme.tertiary.withOpacity(0.4)
+                      : colorScheme.outline.withOpacity(0.2),
+                ),
               ),
               child: Column(
                 children: [
@@ -559,7 +544,6 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                             ),
                             Row(
                               children: [
-                                // 🔴 V3: Badge override harga jika ada
                                 if (batchSellOverride != null) ...[
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -567,21 +551,22 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.orange.withOpacity(0.15),
+                                      color: colorScheme.tertiaryContainer
+                                          .withOpacity(0.3),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.sell_outlined,
                                           size: 10,
-                                          color: Colors.orange,
+                                          color: colorScheme.tertiary,
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
                                           "Harga khusus",
                                           style: TextStyle(
-                                            color: Colors.orange,
+                                            color: colorScheme.tertiary,
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
                                           ),
@@ -598,8 +583,10 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                   ),
                                   decoration: BoxDecoration(
                                     color: isFifo
-                                        ? colorScheme.primary.withOpacity(0.15)
-                                        : Colors.green.withOpacity(0.15),
+                                        ? colorScheme.primaryContainer
+                                              .withOpacity(0.5)
+                                        : colorScheme.tertiaryContainer
+                                              .withOpacity(0.3),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -608,8 +595,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                         : "Antrian berikutnya",
                                     style: TextStyle(
                                       color: isFifo
-                                          ? colorScheme.primary
-                                          : Colors.green,
+                                          ? colorScheme.onPrimaryContainer
+                                          : colorScheme.tertiary,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -639,7 +626,6 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                               "Rp ${batch['purchase_price'] ?? '0'}",
                               colorScheme,
                             ),
-                            // 🔴 V3: Kolom harga jual — tampilkan override jika ada
                             _buildBatchSubInfo(
                               "Harga jual",
                               batchSellOverride != null
@@ -647,7 +633,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                                   : "Default",
                               colorScheme,
                               valueColor: batchSellOverride != null
-                                  ? Colors.orange
+                                  ? colorScheme.tertiary
                                   : colorScheme.onSurfaceVariant,
                             ),
                           ],
@@ -658,7 +644,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                         Container(
                           height: 4,
                           decoration: BoxDecoration(
-                            color: colorScheme.outlineVariant,
+                            color: colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(2),
                           ),
                           child: FractionallySizedBox(
@@ -666,7 +652,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                             widthFactor: ratio,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: isFifo ? Colors.orange : Colors.green,
+                                color: isFifo
+                                    ? colorScheme.tertiary
+                                    : colorScheme.primary,
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -676,9 +664,12 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                     ),
                   ),
 
-                  // 🔴 V3: Footer info harga jika ada override
+                  // Footer info harga jika ada override
                   if (batchSellOverride != null) ...[
-                    Divider(height: 1, color: Colors.orange.withOpacity(0.2)),
+                    Divider(
+                      height: 1,
+                      color: colorScheme.tertiary.withOpacity(0.2),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -689,7 +680,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                           Icon(
                             Icons.info_outline,
                             size: 12,
-                            color: Colors.orange.withOpacity(0.8),
+                            color: colorScheme.tertiary.withOpacity(0.8),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -699,7 +690,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                               "Harga ini aktif selama stok batch ini belum habis.",
                               style: TextStyle(
                                 fontSize: 10,
-                                color: Colors.orange.withOpacity(0.9),
+                                color: colorScheme.onSurfaceVariant,
                                 height: 1.3,
                               ),
                             ),
@@ -717,7 +708,6 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   }
 
   Widget _buildInfoProdukTab(
-    Color cardColor,
     Map<String, dynamic> product,
     String productBarcode,
     ColorScheme colorScheme,
@@ -728,21 +718,40 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
         : "Produk fisik";
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       children: [
         Container(
           decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(16),
+            color: colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
           ),
           child: Column(
             children: [
               _buildInfoRow("Tipe", productTypeLabel, colorScheme),
+              Divider(
+                height: 1,
+                color: colorScheme.outline.withOpacity(0.1),
+                indent: 16,
+                endIndent: 16,
+              ),
               _buildInfoRow("Barcode", productBarcode, colorScheme),
+              Divider(
+                height: 1,
+                color: colorScheme.outline.withOpacity(0.1),
+                indent: 16,
+                endIndent: 16,
+              ),
               _buildInfoRow(
                 "Kategori",
                 product['category_name'] ?? "Umum",
                 colorScheme,
+              ),
+              Divider(
+                height: 1,
+                color: colorScheme.outline.withOpacity(0.1),
+                indent: 16,
+                endIndent: 16,
               ),
               _buildInfoRow(
                 "Sumber data",
@@ -753,13 +762,13 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Text(
           "Catatan produk",
           style: TextStyle(
-            color: colorScheme.onSurfaceVariant,
+            color: colorScheme.onSurface,
             fontSize: 14,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 8),
@@ -767,8 +776,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(16),
+              color: colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
             ),
             child: Center(
               child: Text(
@@ -790,8 +800,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -818,17 +829,21 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () {},
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            side: BorderSide(color: colorScheme.outlineVariant),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          icon: Icon(Icons.add, size: 18, color: colorScheme.onSurfaceVariant),
+          icon: Icon(Icons.add, size: 18, color: colorScheme.primary),
           label: Text(
             "Tambah catatan",
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              color: colorScheme.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            side: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         ),
       ],
@@ -842,19 +857,19 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     bool isLink = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 16.0),
+      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
-            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 14),
+            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
           ),
           Text(
             value,
             style: TextStyle(
               color: isLink ? colorScheme.primary : colorScheme.onSurface,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -875,7 +890,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
         children: [
           Text(
             title,
-            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(

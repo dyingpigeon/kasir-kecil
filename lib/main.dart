@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/date_symbol_data_local.dart'; // 👈 TAMBAHKAN INI
-import 'package:intl/intl.dart'; // 👈 TAMBAHKAN INI
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
-import 'package:kasir_kecil/utils/notification_service.dart';
+import 'package:kasir_kecil/services/local/notification_service.dart';
 import 'package:kasir_kecil/utils/theme_data.dart';
 import 'package:kasir_kecil/screens/main_navigation.dart';
+import 'package:kasir_kecil/widgets/app_lock_wrapper.dart'; // 👈 1. TAMBAHKAN IMPORT INI
 import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'package:kasir_kecil/controllers/app_setting_controller.dart';
 import 'package:kasir_kecil/controllers/printer_controller.dart';
@@ -44,7 +45,8 @@ class MyApp extends StatelessWidget {
       theme: MyTheme.LightTheme,
       darkTheme: MyTheme.DarkTheme,
       themeMode: ThemeMode.system,
-      home: const MainNavigation(),
-    );  
+      // 👈 2. BUNGKUS MainNavigation DENGAN AppLockWrapper DI SINI
+      home: const AppLockWrapper(child: MainNavigation()),
+    );
   }
 }

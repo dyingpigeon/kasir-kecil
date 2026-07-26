@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dashed_divider.dart';
 
 class FinancialDetailsCard extends StatelessWidget {
   final String omzet;
@@ -26,7 +25,14 @@ class FinancialDetailsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
+        // border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,14 +55,12 @@ class FinancialDetailsCard extends StatelessWidget {
             isSuccess: true,
             colorScheme: colorScheme,
           ),
-          // Hapus bagian info "Rp 45.000 kalkulator..." karena itu juga hardcode lama
         ],
       ),
     );
   }
 }
 
-// _FinRow biarkan sama persis seperti yang kamu punya sebelumnya
 class _FinRow extends StatelessWidget {
   final String label;
   final String value;

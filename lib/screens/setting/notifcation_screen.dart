@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/app_setting_controller.dart';
+import 'package:kasir_kecil/widgets/card.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -17,30 +18,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final backgroundColor = colorScheme.surface;
-    final cardColor = colorScheme.surfaceContainerHighest;
     final primaryColor = colorScheme.primary;
 
     return Scaffold(
-      backgroundColor: backgroundColor,
       appBar: AppBar(
-        backgroundColor: backgroundColor,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
             size: 18,
-            color: colorScheme.onSurface,
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
+        title: const Text(
           "Notifikasi",
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-          ),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -60,7 +52,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── SECTION 1: NOTIFIKASI STOK ──
+                // ── SECTION 1: STOK ──
                 _buildSectionHeader(
                   context,
                   title: 'STOK',
@@ -68,107 +60,65 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                _buildNotificationCard(
-                  context,
+                SwitchCard(
                   title: 'Stok Rendah',
                   subtitle:
                       'Notifikasi saat stok produk mencapai batas minimum',
                   value: controller.notifLowStock,
-                  onChanged: (value) => _toggleNotifLowStock(controller, value),
+                  onChanged: _isSaving
+                      ? null
+                      : (v) => _toggleNotifLowStock(controller, v),
                 ),
                 const SizedBox(height: 12),
 
-                // ── THRESHOLD STOK ──
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                InputCard(
+                  icon: Icons.emergency_outlined,
+                  label: 'BATAS MINIMUM STOK',
+                  description: 'Berlaku untuk semua produk fisik',
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.emergency_outlined,
-                            size: 20,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'BATAS MINIMUM STOK',
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Berlaku untuk semua produk fisik',
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      Expanded(
+                        child: _buildThresholdInput(
+                          context,
+                          value: controller.lowStockThreshold,
+                          onChanged: (value) {
+                            if (value > 0) {
+                              controller.updateLowStockThreshold(value);
+                            }
+                          },
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildThresholdInput(
-                              context,
-                              value: controller.lowStockThreshold,
-                              onChanged: (value) {
-                                if (value > 0) {
-                                  controller.updateLowStockThreshold(value);
-                                }
-                              },
-                            ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'unit',
+                          style: TextStyle(
+                            color: colorScheme.onPrimaryContainer,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                           ),
-                          const SizedBox(width: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'unit',
-                              style: TextStyle(
-                                color: colorScheme.onPrimaryContainer,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
 
-                _buildNotificationCard(
-                  context,
+                SwitchCard(
                   title: 'Stok Habis',
                   subtitle: 'Notifikasi terpisah saat stok produk mencapai 0',
                   value: controller.notifOutOfStock,
-                  onChanged: (value) =>
-                      _toggleNotifOutOfStock(controller, value),
+                  onChanged: _isSaving
+                      ? null
+                      : (v) => _toggleNotifOutOfStock(controller, v),
                 ),
                 const SizedBox(height: 24),
 
@@ -180,69 +130,26 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                _buildNotificationCard(
-                  context,
+                SwitchCard(
                   title: 'Reminder Tutup Buku',
                   subtitle:
                       'Muncul di akhir bulan untuk mengingatkan tutup buku',
                   value: controller.notifClosingReminder,
-                  onChanged: (value) =>
-                      _toggleNotifClosingReminder(controller, value),
+                  onChanged: _isSaving
+                      ? null
+                      : (v) => _toggleNotifClosingReminder(controller, v),
                 ),
                 const SizedBox(height: 12),
 
-                // ── JAM REMINDER ──
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.access_time,
-                            size: 20,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'JAM REMINDER MUNCUL',
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Waktu notifikasi reminder tutup buku',
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _buildTimePicker(
-                        context,
-                        value: controller.notifClosingTime,
-                        onChanged: (time) =>
-                            controller.updateNotifClosingTime(time),
-                      ),
-                    ],
+                InputCard(
+                  icon: Icons.access_time,
+                  label: 'JAM REMINDER MUNCUL',
+                  description: 'Waktu notifikasi reminder tutup buku',
+                  child: _buildTimePicker(
+                    context,
+                    value: controller.notifClosingTime,
+                    onChanged: (time) =>
+                        controller.updateNotifClosingTime(time),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -255,28 +162,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                _buildNotificationCard(
-                  context,
+                SwitchCard(
                   title: 'Backup Gagal',
                   subtitle:
                       'Notifikasi jika proses auto-backup mengalami kegagalan',
                   value: controller.notifBackupFailed,
-                  onChanged: (value) =>
-                      _toggleNotifBackupFailed(controller, value),
+                  onChanged: _isSaving
+                      ? null
+                      : (v) => _toggleNotifBackupFailed(controller, v),
                 ),
                 const SizedBox(height: 24),
 
-                // ── FOOTER ──
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
+                // ── FOOTER INFO ──
+                BaseProductCard(
+                  content: Row(
                     children: [
                       Icon(
                         Icons.info_outline,
@@ -331,59 +230,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
           style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
         ),
       ],
-    );
-  }
-
-  // ─── NOTIFICATION CARD (Switch) ───
-  Widget _buildNotificationCard(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final cardColor = colorScheme.surfaceContainerHighest;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: _isSaving ? null : onChanged,
-            activeColor: colorScheme.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ],
-      ),
     );
   }
 

@@ -51,6 +51,7 @@ class ProductCardItem extends StatelessWidget {
       leadingIcon: iconData,
       leadingIconColor: iconColor,
       onTap: onCardTap,
+      showShadow: true,
       
       // 💡 Trailing diisi dengan Teks Harga dan Ikon Panah (Chevron)
       trailing: Row(
