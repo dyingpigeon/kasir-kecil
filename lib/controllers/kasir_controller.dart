@@ -120,7 +120,6 @@ class KasirController extends ChangeNotifier {
   Future<void> _kalkulasiUlangItemKeranjang(int index, double targetQty) async {
     final item = _keranjang[index];
 
-    // Produk jasa langsung dikalikan bypass kalkulasi batch stok
     if (item['product_type'] == 'service') {
       _keranjang[index]['qty'] = targetQty;
       _keranjang[index]['subtotal'] =
@@ -131,13 +130,18 @@ class KasirController extends ChangeNotifier {
     }
 
     final db = await DatabaseCore.instance.database;
+
+    // ← BERUBAH: pakai orderBy dinamis
+    final orderBy = await _getInventoryOrderBy(item['product_id']);
+
     final batches = await db.query(
       'stock_batches',
       where: 'product_id = ? AND qty_remaining > 0',
       whereArgs: [item['product_id']],
-      orderBy: 'received_at ASC',
+      orderBy: orderBy, // ← BERUBAH
     );
 
+    // sisanya tidak berubah sama sekali
     double sisaKebutuhan = targetQty;
     double totalSubtotal = 0.0;
     double totalHpp = 0.0;
@@ -161,7 +165,6 @@ class KasirController extends ChangeNotifier {
       listRincian.add("${potong.toInt()}x Rp ${sellPriceBatch.toInt()}");
     }
 
-    // Jika stok sitem tidak mencukupi permintaan kasir, sisa kebutuhan menggunakan harga default
     if (sisaKebutuhan > 0) {
       double defaultPrice = item['default_sell_price'] as double;
       totalSubtotal += (sisaKebutuhan * defaultPrice);
@@ -174,7 +177,6 @@ class KasirController extends ChangeNotifier {
     _keranjang[index]['sell_price'] = totalSubtotal / targetQty;
     _keranjang[index]['hpp_per_unit'] = totalHpp / targetQty;
 
-    // Tampilkan rincian teks di UI jika item belanja memotong lebih dari 1 batch harga
     if (listRincian.length > 1) {
       _keranjang[index]['rincian_harga'] = listRincian.join(" + ");
     } else {
@@ -319,11 +321,14 @@ class KasirController extends ChangeNotifier {
           if (productType == 'physical' && item['product_id'] != null) {
             double qtyHarusDipotong = qty;
 
+            // ← BERUBAH: pakai orderBy dinamis
+            final orderBy = await _getInventoryOrderBy(item['product_id']);
+
             final batches = await txn.query(
               'stock_batches',
               where: 'product_id = ? AND qty_remaining > 0',
               whereArgs: [item['product_id']],
-              orderBy: 'received_at ASC',
+              orderBy: orderBy, // ← BERUBAH
             );
 
             for (final batch in batches) {
@@ -546,5 +551,24 @@ class KasirController extends ChangeNotifier {
     final timePart =
         '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
     return 'TRX-$datePart-$timePart';
+  }
+
+  /// Tentukan ORDER BY batch berdasarkan metode inventori produk
+  Future<String> _getInventoryOrderBy(dynamic productId) async {
+    final db = await DatabaseCore.instance.database;
+    final result = await db.query(
+      'products',
+      columns: ['inventory_method'],
+      where: 'id = ?',
+      whereArgs: [productId],
+      limit: 1,
+    );
+    final method = result.isNotEmpty
+        ? (result.first['inventory_method'] as String? ?? 'fifo')
+        : 'fifo';
+
+    return method == 'fefo'
+        ? 'expired_at ASC, received_at ASC'
+        : 'received_at ASC';
   }
 }

@@ -15,7 +15,6 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   final _formKey = GlobalKey<FormState>();
   late final ProdukController _controller;
 
-  // Controller untuk form fields
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _hargaJualController = TextEditingController();
   final TextEditingController _barcodeController = TextEditingController();
@@ -23,10 +22,11 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   String _selectedKategori = 'Makanan & Minuman';
   final Set<int> _batchDipilih = {};
   String _selectedSatuan = 'pcs';
+  String _inventoryMethod = 'fifo';
 
   final List<String> _listSatuan = ['pcs', 'pack', 'renceng', 'botol'];
 
-  bool _isFmcg = false; // 🔴 Flag untuk menentukan apakah produk dari FMCG
+  bool _isFmcg = false;
 
   List<String> get _listKategori {
     return _controller.kategoriList
@@ -74,7 +74,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
       _barcodeController.text = product['barcode'] ?? '';
       _selectedKategori = product['category_name'] ?? _selectedKategori;
       _selectedSatuan = product['unit'] ?? _selectedSatuan;
-      // 🔴 Cek apakah produk dari FMCG
+      _inventoryMethod = product['inventory_method'] as String? ?? 'fifo';
       _isFmcg = product['source_data'] == 'fmcg';
     });
   }
@@ -135,7 +135,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 🔵 BANNER INFORMASI DATA FMCG
+                  // ── BANNER FMCG ──
                   if (_isFmcg) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -184,7 +184,136 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // CONTAINER UTAMA FORM
+                  // ── TOGGLE FIFO/FEFO (tampil untuk semua produk) ──
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outline.withOpacity(0.2),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel(
+                          "Metode Inventori",
+                          isRequired: true,
+                          colorScheme: colorScheme,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _inventoryMethod = 'fifo'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _inventoryMethod == 'fifo'
+                                        ? colorScheme.primaryContainer
+                                        : colorScheme.surfaceContainerHighest
+                                              .withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: _inventoryMethod == 'fifo'
+                                          ? colorScheme.primary
+                                          : colorScheme.outline.withOpacity(
+                                              0.2,
+                                            ),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'FIFO',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: _inventoryMethod == 'fifo'
+                                              ? colorScheme.primary
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Masuk pertama,\nkeluar pertama',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: _inventoryMethod == 'fifo'
+                                              ? colorScheme.primary
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _inventoryMethod = 'fefo'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _inventoryMethod == 'fefo'
+                                        ? colorScheme.primaryContainer
+                                        : colorScheme.surfaceContainerHighest
+                                              .withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: _inventoryMethod == 'fefo'
+                                          ? colorScheme.primary
+                                          : colorScheme.outline.withOpacity(
+                                              0.2,
+                                            ),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'FEFO',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: _inventoryMethod == 'fefo'
+                                              ? colorScheme.primary
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Expired duluan,\nkeluar pertama',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: _inventoryMethod == 'fefo'
+                                              ? colorScheme.primary
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── CONTAINER UTAMA FORM ──
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -419,7 +548,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // 🟢 TOMBOL SIMPAN PERUBAHAN
+                  // ── TOMBOL SIMPAN ──
                   ElevatedButton(
                     onPressed: _simpanPerubahan,
                     style: ElevatedButton.styleFrom(
@@ -441,7 +570,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 🔴 TOMBOL HAPUS PRODUK
+                  // ── TOMBOL HAPUS ──
                   OutlinedButton(
                     onPressed: _hapusProduk,
                     style: OutlinedButton.styleFrom(
@@ -594,6 +723,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
             ? _barcodeController.text.trim()
             : null,
         categoryId: categoryId,
+        inventoryMethod: _inventoryMethod,
       );
 
       if (!mounted) return;
@@ -677,8 +807,6 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-
-                    // Daftar batch dengan checkbox
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 280),
                       child: ListView.separated(
@@ -734,8 +862,6 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // Tombol aksi
                     Row(
                       children: [
                         Expanded(

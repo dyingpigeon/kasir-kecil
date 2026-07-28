@@ -14,6 +14,7 @@ class TableStockBatches {
         received_at      TEXT    DEFAULT (datetime('now','localtime')),
         receipt_photo    TEXT,
         note             TEXT,
+        expired_at       TEXT, -- nullable, format: 'YYYY-MM-DD'
         created_at       TEXT    DEFAULT (datetime('now','localtime')),
         updated_at       TEXT    DEFAULT (datetime('now','localtime')),
         FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE

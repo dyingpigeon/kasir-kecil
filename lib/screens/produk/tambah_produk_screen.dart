@@ -36,6 +36,8 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
   // ── State Scanner Barcode Dropdown ──
   bool _isKameraAktif = false;
 
+  String _inventoryMethod = 'fifo'; // ← tambah di state variables
+
   @override
   void initState() {
     super.initState();
@@ -167,6 +169,7 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         barcode: barcode_atauNull(),
         categoryId: _selectedCategoryId,
         manufacturer: _selectedFmcgProduct?['manufacturer'],
+        inventoryMethod: _inventoryMethod,
       );
 
       if (mounted) {
@@ -742,6 +745,111 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // METODE INVENTORI
+                  _buildLabel(
+                    "Metode Inventori",
+                    isRequired: true,
+                    colorScheme: colorScheme,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              setState(() => _inventoryMethod = 'fifo'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: _inventoryMethod == 'fifo'
+                                  ? colorScheme.primaryContainer
+                                  : colorScheme.surfaceContainerHighest
+                                        .withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _inventoryMethod == 'fifo'
+                                    ? colorScheme.primary
+                                    : colorScheme.outline.withOpacity(0.2),
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'FIFO',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: _inventoryMethod == 'fifo'
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Masuk pertama,\nkeluar pertama',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _inventoryMethod == 'fifo'
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              setState(() => _inventoryMethod = 'fefo'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: _inventoryMethod == 'fefo'
+                                  ? colorScheme.primaryContainer
+                                  : colorScheme.surfaceContainerHighest
+                                        .withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _inventoryMethod == 'fefo'
+                                    ? colorScheme.primary
+                                    : colorScheme.outline.withOpacity(0.2),
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'FEFO',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: _inventoryMethod == 'fefo'
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Expired duluan,\nkeluar pertama',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _inventoryMethod == 'fefo'
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
 
                   // ==========================================
                   // KARTU 2: STOK AWAL

@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../services/local/google_drive_service.dart'; // Sesuaikan path dengan letak file service kamu
+import 'package:kasir_kecil/services/remote/google_drive_service.dart'; // Sesuaikan path dengan letak file service kamu
 
 class CloudSyncController extends ChangeNotifier {
   bool isLoggedIn = false;

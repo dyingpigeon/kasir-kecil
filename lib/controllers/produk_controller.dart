@@ -368,6 +368,7 @@ class ProdukController extends ChangeNotifier {
     int? categoryId,
     String unit = 'pcs',
     String? manufacturer,
+    String inventoryMethod = 'fifo', // ← tambah ini
   }) async {
     final db = await DatabaseCore.instance.database;
 
@@ -381,6 +382,7 @@ class ProdukController extends ChangeNotifier {
         'barcode': barcode,
         'is_active': 1,
         'manufacturer': manufacturer,
+        'inventory_method': inventoryMethod, // ← tambah ini
       });
 
       if (initialStock > 0) {
@@ -432,6 +434,7 @@ class ProdukController extends ChangeNotifier {
     required double sellPriceBaru,
     String? barcode,
     int? categoryId,
+    String inventoryMethod = 'fifo',
   }) async {
     final db = await DatabaseCore.instance.database;
 
@@ -452,6 +455,7 @@ class ProdukController extends ChangeNotifier {
         'sell_price': sellPriceBaru,
         'barcode': barcode,
         'category_id': categoryId,
+        'inventory_method': inventoryMethod,
         'updated_at': DateTime.now().toLocal().toString(),
       },
       where: 'id = ?',
@@ -529,6 +533,7 @@ class ProdukController extends ChangeNotifier {
     String? catatanFaktur,
     String? tanggalMasuk,
     double? sellPriceOverride,
+    String? expiredAt,
   }) async {
     final db = await DatabaseCore.instance.database;
 
@@ -552,6 +557,7 @@ class ProdukController extends ChangeNotifier {
       'barcode_at_batch': barcodeFisik,
       'received_at': tanggalMasuk ?? DateTime.now().toLocal().toString(),
       'note': catatanFaktur,
+      'expired_at': expiredAt,
     });
 
     await refreshKatalog();

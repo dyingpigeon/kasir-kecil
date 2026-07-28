@@ -40,6 +40,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   int _totalStockPreview = 0;
   bool _isLoading = false;
 
+  final TextEditingController _expiredAtController = TextEditingController();
+  bool _aktifkanExpiredAt = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +57,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     _tanggalController.dispose();
     _catatanController.dispose();
     _sellPriceOverrideController.dispose();
+    _expiredAtController.dispose();
     super.dispose();
   }
 
@@ -119,6 +123,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
             ? _catatanController.text.trim()
             : null,
         sellPriceOverride: sellPriceOverride,
+        expiredAt: _aktifkanExpiredAt && _expiredAtController.text.isNotEmpty
+            ? _expiredAtController.text.trim()
+            : null, // ← null kalau tidak diaktifkan
       );
 
       if (mounted) {
@@ -342,6 +349,117 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           colorScheme: colorScheme,
                         ),
                         const SizedBox(height: 16),
+
+                        // EXPIRED DATE (kondisional — hanya tampil kalau diaktifkan)
+                        InkWell(
+                          onTap: () => setState(() {
+                            _aktifkanExpiredAt = !_aktifkanExpiredAt;
+                            if (!_aktifkanExpiredAt)
+                              _expiredAtController.clear();
+                          }),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _aktifkanExpiredAt
+                                  ? colorScheme.errorContainer.withOpacity(0.2)
+                                  : colorScheme.surfaceContainerHighest
+                                        .withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _aktifkanExpiredAt
+                                    ? colorScheme.error.withOpacity(0.4)
+                                    : colorScheme.outline.withOpacity(0.2),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.event_busy_outlined,
+                                  size: 16,
+                                  color: _aktifkanExpiredAt
+                                      ? colorScheme.error
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    "Produk ini punya tanggal expired",
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: _aktifkanExpiredAt
+                                          ? colorScheme.error
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                Switch(
+                                  value: _aktifkanExpiredAt,
+                                  onChanged: (val) => setState(() {
+                                    _aktifkanExpiredAt = val;
+                                    if (!val) _expiredAtController.clear();
+                                  }),
+                                  activeColor: colorScheme.error,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        AnimatedCrossFade(
+                          duration: const Duration(milliseconds: 220),
+                          crossFadeState: _aktifkanExpiredAt
+                              ? CrossFadeState.showSecond
+                              : CrossFadeState.showFirst,
+                          firstChild: const SizedBox.shrink(),
+                          secondChild: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLabel(
+                                  "Tanggal Expired",
+                                  isRequired: true,
+                                  colorScheme: colorScheme,
+                                ),
+                                const SizedBox(height: 4),
+                                GestureDetector(
+                                  onTap: () async {
+                                    final picked = await showDatePicker(
+                                      context: context,
+                                      initialDate: DateTime.now().add(
+                                        const Duration(days: 30),
+                                      ),
+                                      firstDate: DateTime.now(),
+                                      lastDate: DateTime(2100),
+                                    );
+                                    if (picked != null) {
+                                      setState(() {
+                                        // Format YYYY-MM-DD untuk disimpan ke DB
+                                        _expiredAtController.text =
+                                            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                      });
+                                    }
+                                  },
+                                  child: AbsorbPointer(
+                                    child: _buildTextField(
+                                      controller: _expiredAtController,
+                                      hint: "Pilih tanggal expired",
+                                      colorScheme: colorScheme,
+                                      highlightBorder: true,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
 
                         // CATATAN / NO. FAKTUR
                         _buildLabel(
@@ -596,6 +714,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                   const SizedBox(height: 16),
 
                   // ── INFO FIFO ───────────────────────────────────────────
+                  // ── INFO FIFO/FEFO ──
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -616,9 +735,13 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            "Batch ini akan masuk antrian FIFO paling akhir. "
-                            "Stok lama (${widget.currentStock} pcs) akan habis duluan "
-                            "sebelum batch ini dipotong.",
+                            _aktifkanExpiredAt
+                                ? "Batch ini menggunakan metode FEFO. "
+                                      "Batch dengan tanggal expired paling dekat "
+                                      "akan dipotong duluan saat transaksi."
+                                : "Batch ini akan masuk antrian FIFO paling akhir. "
+                                      "Stok lama (${widget.currentStock} pcs) akan habis duluan "
+                                      "sebelum batch ini dipotong.",
                             style: TextStyle(
                               color: colorScheme.onSecondaryContainer,
                               fontSize: 12,
@@ -688,10 +811,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                   ),
                   child: const Text(
                     "Batal",
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -812,10 +932,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
           if (isRequired)
             TextSpan(
               text: ' *',
-              style: TextStyle(
-                color: colorScheme.error,
-                fontSize: 14,
-              ),
+              style: TextStyle(color: colorScheme.error, fontSize: 14),
             ),
         ],
       ),
@@ -854,9 +971,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            color: colorScheme.outline.withOpacity(0.2),
-          ),
+          borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.2)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
@@ -869,9 +984,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(
-            color: highlightBorder
-                ? colorScheme.tertiary
-                : colorScheme.primary,
+            color: highlightBorder ? colorScheme.tertiary : colorScheme.primary,
             width: 1.5,
           ),
         ),

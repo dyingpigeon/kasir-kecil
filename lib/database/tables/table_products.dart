@@ -15,6 +15,7 @@ class TableProducts {
     is_active       INTEGER NOT NULL DEFAULT 1,
     manufacturer    TEXT,
     image_path      TEXT,
+    inventory_method TEXT NOT NULL DEFAULT 'fifo' CHECK(inventory_method IN ('fifo', 'fefo')),
     created_at      TEXT    DEFAULT (datetime('now','localtime')),
     updated_at      TEXT    DEFAULT (datetime('now','localtime')),
     FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL

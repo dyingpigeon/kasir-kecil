@@ -21,13 +21,16 @@ void main() async {
 
   await NotificationService.instance.init();
 
+  final cloudSyncController = CloudSyncController();
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ProdukController()),
         ChangeNotifierProvider(create: (_) => AppSettingController()),
         ChangeNotifierProvider(create: (_) => PrinterController()),
-        ChangeNotifierProvider(create: (_) => CloudSyncController()),
+        // ChangeNotifierProvider(create: (_) => CloudSyncController()),
+        ChangeNotifierProvider.value(value: cloudSyncController),
       ],
       child: const MyApp(),
     ),
@@ -45,8 +48,8 @@ class MyApp extends StatelessWidget {
       theme: MyTheme.LightTheme,
       darkTheme: MyTheme.DarkTheme,
       themeMode: ThemeMode.system,
-      // 👈 2. BUNGKUS MainNavigation DENGAN AppLockWrapper DI SINI
-      home: const AppLockWrapper(child: MainNavigation()),
+      navigatorObservers: [AppLockNavigatorObserver.instance],
+      home: AppLockManager(child: const MainNavigation()),
     );
   }
 }
