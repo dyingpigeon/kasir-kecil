@@ -1,134 +1,182 @@
-import 'package:flutter/material.dart';
+// lib/screens/setting/backup_history_screen.dart
 
-class BackupHistoryScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:kasir_kecil/database/database_helper.dart';
+
+class BackupHistoryScreen extends StatefulWidget {
   const BackupHistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final backgroundColor = const Color(0xFF1E1E26);
-    final cardColor = const Color(0xFF2A2A36);
+  State<BackupHistoryScreen> createState() => _BackupHistoryScreenState();
+}
 
-    // Data dummy simulasi mockup Anda
-    final List<Map<String, String>> historyData = [
-      {
-        'title': 'Backup otomatis',
-        'time': '29 Mei - 08:00',
-        'status': 'Berhasil',
-      },
-      {'title': 'Backup otomatis', 'time': '28 Mei - 20:00', 'status': 'Gagal'},
-      {
-        'title': 'Backup manual',
-        'time': '27 Mei - 14:30',
-        'status': 'Berhasil',
-      },
-      {
-        'title': 'Backup otomatis',
-        'time': '27 Mei - 08:00',
-        'status': 'Berhasil',
-      },
-    ];
+class _BackupHistoryScreenState extends State<BackupHistoryScreen> {
+  final _dbHelper = DatabaseHelperNew.instance;
+  List<Map<String, dynamic>> _logs = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLogs();
+  }
+
+  Future<void> _loadLogs() async {
+    final logs = await _dbHelper.backup.getRecentLogs();
+    if (!mounted) return;
+    setState(() {
+      _logs = logs;
+      _isLoading = false;
+    });
+  }
+
+  String _formatDate(String? raw) {
+    if (raw == null || raw.isEmpty) return '-';
+    try {
+      final dt = DateTime.parse(raw);
+      const months = [
+        '',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Ags',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+      ];
+      return '${dt.day} ${months[dt.month]} · ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: backgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'Riwayat Backup',
-          style: TextStyle(color: Colors.white),
-        ),
-        backgroundColor: backgroundColor,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView.separated(
-                itemCount: historyData.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final item = historyData[index];
-                  bool isSuccess = item['status'] == 'Berhasil';
+      appBar: AppBar(title: const Text('Riwayat Backup'), centerTitle: false),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _logs.isEmpty
+          ? const Center(child: Text('Belum ada riwayat backup.'))
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: _logs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (_, index) {
+                final log = _logs[index];
+                final status = log['status'] as String? ?? '';
+                final type = log['type'] as String? ?? '';
+                final trigger = log['trigger'] as String? ?? '';
+                final errorMsg = log['error_msg'] as String?;
 
-                  return Card(
-                    color: cardColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item['title']!,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                final isSuccess = status == 'success';
+                final isPartial = status == 'partial';
+
+                final title = trigger == 'auto'
+                    ? 'Backup otomatis'
+                    : 'Backup manual';
+                final subtitle =
+                    '${type == 'google_drive' ? 'Google Drive' : 'Lokal'} · ${_formatDate(log['created_at'] as String?)}';
+
+                Color badgeColor;
+                Color badgeTextColor;
+                String badgeText;
+
+                if (isSuccess) {
+                  badgeColor = Colors.green.shade100;
+                  badgeTextColor = Colors.green.shade800;
+                  badgeText = 'Berhasil';
+                } else if (isPartial) {
+                  badgeColor = Colors.orange.shade100;
+                  badgeTextColor = Colors.orange.shade800;
+                  badgeText = 'Sebagian';
+                } else {
+                  badgeColor = Colors.red.shade100;
+                  badgeTextColor = Colors.red.shade800;
+                  badgeText = 'Gagal';
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeColor,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                badgeText,
+                                style: TextStyle(
+                                  color: badgeTextColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item['time']!,
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
                             ),
-                            decoration: BoxDecoration(
-                              color: isSuccess
-                                  ? Colors.green.withOpacity(0.2)
-                                  : Colors.red.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              item['status']!,
-                              style: TextStyle(
-                                color: isSuccess ? Colors.green : Colors.red,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                },
-              ),
+                    // Tampilkan pesan error jika ada
+                    if (errorMsg != null && errorMsg.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          errorMsg,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.orange.shade900,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 16),
-
-            // BANNER DOKUMENTASI UNTUK ERROR 28 MEI
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(
-                  0xFFFFF4E5,
-                ), // Banner krem muda seperti mockup
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                '28 Mei gagal karena tidak ada koneksi internet. Sistem otomatis coba lagi di jadwal berikutnya.',
-                style: TextStyle(color: Color(0xFF663C00), fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

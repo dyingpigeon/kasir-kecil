@@ -1425,6 +1425,7 @@ import 'queries/transaction_queries.dart';
 import 'queries/setting_queries.dart';
 import 'queries/security_queries.dart';
 import 'queries/notification_queries.dart'; // ← tambah
+import 'queries/backup_queries.dart'; // ← tambah
 
 class DatabaseHelperNew {
   DatabaseHelperNew._();
@@ -1435,4 +1436,5 @@ class DatabaseHelperNew {
   final SettingQueries setting = SettingQueries();
   final SecurityQueries security = SecurityQueries();
   final NotificationQueries notification = NotificationQueries(); // ← tambah
+  final BackupQueries backup = BackupQueries(); // ← tambah
 }

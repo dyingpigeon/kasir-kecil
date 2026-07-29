@@ -1,27 +1,31 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/services/remote/google_drive_service.dart'; // Sesuaikan path dengan letak file service kamu
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kasir_kecil/database/database_helper.dart';
+import 'package:kasir_kecil/services/remote/google_drive_service.dart';
 
 class CloudSyncController extends ChangeNotifier {
   bool isLoggedIn = false;
   bool isLoading = false;
   String userEmail = "Belum terhubung";
-
-  // Opsional: Untuk menyimpan waktu terakhir kali backup sukses dilakukan
   DateTime? lastBackupTime;
+  String backupFrequency = '1x sehari';
+
+  static const _keyFrequency = 'cloud_backup_frequency';
 
   CloudSyncController() {
-    // Saat aplikasi pertama kali dibuka, langsung cek apakah ada sesi login senyap
     _initSilentLogin();
   }
 
-  /// Mengecek sesi login yang sudah ada di background (tanpa memunculkan popup)
   Future<void> _initSilentLogin() async {
     isLoading = true;
     notifyListeners();
 
-    final account = await GoogleDriveService.cekLoginSenyap();
+    // Load frekuensi tersimpan
+    final prefs = await SharedPreferences.getInstance();
+    backupFrequency = prefs.getString(_keyFrequency) ?? '1x sehari';
 
+    final account = await GoogleDriveService.cekLoginSenyap();
     if (account != null) {
       isLoggedIn = true;
       userEmail = account.email;
@@ -34,45 +38,38 @@ class CloudSyncController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Memunculkan popup login Google
   Future<bool> login() async {
     isLoading = true;
     notifyListeners();
 
     final account = await GoogleDriveService.loginGoogle();
-
     if (account != null) {
       isLoggedIn = true;
       userEmail = account.email;
       isLoading = false;
       notifyListeners();
-      return true; // Sukses login
+      return true;
     } else {
       isLoggedIn = false;
       userEmail = "Belum terhubung";
       isLoading = false;
       notifyListeners();
-      return false; // Gagal login
+      return false;
     }
   }
 
-  /// Logout dari Google
   Future<void> logout() async {
     isLoading = true;
     notifyListeners();
 
     await GoogleDriveService.logoutGoogle();
-
     isLoggedIn = false;
     userEmail = "Belum terhubung";
     isLoading = false;
-
     notifyListeners();
   }
 
-  /// Menjalankan proses backup ke Google Drive
-  Future<bool> backupDatabase(File dbFile) async {
-    // Pastikan login dulu sebelum mencoba backup
+  Future<bool> backupDatabase(File dbFile, {String trigger = 'manual'}) async {
     if (!isLoggedIn) {
       bool loginSukses = await login();
       if (!loginSukses) return false;
@@ -81,16 +78,29 @@ class CloudSyncController extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
 
-    // Panggil fungsi upload dari Service
     bool sukses = await GoogleDriveService.uploadBackupKeDrive(dbFile);
 
-    if (sukses) {
-      lastBackupTime = DateTime.now(); // Catat waktu sukses
-    }
+    // Catat ke backup_logs
+    await DatabaseHelperNew.instance.backup.saveLog(
+      type: 'google_drive',
+      trigger: trigger,
+      status: sukses ? 'success' : 'failed',
+      fileRef: sukses ? 'kasir_kecil_backup_cloud.db' : null,
+      fileSize: sukses ? await dbFile.length() : null,
+      errorMsg: sukses ? null : 'Upload ke Google Drive gagal',
+    );
+
+    if (sukses) lastBackupTime = DateTime.now();
 
     isLoading = false;
     notifyListeners();
-
     return sukses;
+  }
+
+  Future<void> setFrequency(String freq) async {
+    backupFrequency = freq;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyFrequency, freq);
+    notifyListeners();
   }
 }

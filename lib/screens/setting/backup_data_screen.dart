@@ -22,6 +22,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
     super.initState();
     // Inisialisasi controller
     _cloudController = context.read<CloudSyncController>();
+    frequency = _cloudController.backupFrequency; // ← tambah in
   }
 
   void _showSnackBar(String message, bool isSuccess) {
@@ -47,11 +48,25 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
     }
   }
 
-  Future<void> _handleLocalBackup() async {
-    setState(() {}); // Trigger loading lokal jika perlu
-    bool sukses = await _backupService.backupLokal();
-    setState(() {});
+  // Future<void> _handleLocalBackup() async {
+  //   setState(() {}); // Trigger loading lokal jika perlu
+  //   bool sukses = await _backupService.backupLokal();
+  //   setState(() {});
 
+  //   if (sukses) {
+  //     _showSnackBar(
+  //       "Backup lokal sukses (Tersimpan di Internal & Downloads/Kasir Kecil/)!",
+  //       true,
+  //     );
+  //   } else {
+  //     _showSnackBar("Backup lokal gagal.", false);
+  //   }
+  // }
+
+  Future<void> _handleLocalBackup() async {
+    bool sukses = await _backupService.backupLokal(
+      trigger: 'manual',
+    ); // ← tambah trigger
     if (sukses) {
       _showSnackBar(
         "Backup lokal sukses (Tersimpan di Internal & Downloads/Kasir Kecil/)!",
@@ -313,11 +328,10 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  '00:00',
+                                  'Backup otomatis berjalan saat aplikasi dibuka, sesuai frekuensi yang dipilih.',
                                   style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontSize: 13,
                                   ),
                                 ),
                               ),
@@ -448,9 +462,10 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
         ),
       ),
       onSelected: (bool selected) {
-        setState(() {
-          if (selected) frequency = label;
-        });
+        if (selected) {
+          setState(() => frequency = label);
+          _cloudController.setFrequency(label); // ← tambah
+        }
       },
     );
   }

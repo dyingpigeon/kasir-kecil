@@ -2,26 +2,38 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
 import 'package:kasir_kecil/services/local/security_service.dart';
 import 'package:kasir_kecil/services/local/pin_service.dart';
+import 'package:kasir_kecil/services/auto_backup_service.dart';
 import 'package:kasir_kecil/utils/auth_helper.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Observer yang diberikan ke MaterialApp.navigatorObservers
-/// agar AppLockManager bisa tahu kapan app resume dari background
+// ── State enum ────────────────────────────────────────────────────────────────
+
+enum _LockState {
+  unlocked,
+  initializing, // loading settings / proses di background
+  biometricPending, // dialog biometrik sedang aktif
+  pinRequired, // numpad PIN tampil, siap input
+}
+
+// ── Navigator Observer ────────────────────────────────────────────────────────
+
 class AppLockNavigatorObserver extends NavigatorObserver {
   static final AppLockNavigatorObserver instance = AppLockNavigatorObserver._();
   AppLockNavigatorObserver._();
 
   _AppLockManagerState? _managerState;
-
-  void _attach(_AppLockManagerState state) => _managerState = state;
-  void _detach(_AppLockManagerState state) {
-    if (_managerState == state) _managerState = null;
+  void _attach(_AppLockManagerState s) => _managerState = s;
+  void _detach(_AppLockManagerState s) {
+    if (_managerState == s) _managerState = null;
   }
 }
 
-/// Taruh ini setinggi mungkin di widget tree (langsung di bawah MaterialApp)
-/// dan daftarkan AppLockNavigatorObserver ke MaterialApp.
+// ── AppLockManager ────────────────────────────────────────────────────────────
+
 class AppLockManager extends StatefulWidget {
   final Widget child;
   const AppLockManager({super.key, required this.child});
@@ -38,16 +50,17 @@ class _AppLockManagerState extends State<AppLockManager>
   Timer? _idleTimer;
   int _idleMinutes = 5;
   bool _isAppLockActiveInSettings = false;
-  bool _isLocked = false;
-  bool _isInitializing = false;
   bool _wasSentToBackground = false;
   bool _hasBiometrics = false;
   bool _hasCustomPin = false;
+  bool _biometricEnabledByUser = false;
 
-  String _lockMode = 'biometric'; // 'biometric' | 'pin'
+  _LockState _lockState = _LockState.unlocked;
   String _enteredPin = '';
 
   OverlayEntry? _overlayEntry;
+
+  // ── Lifecycle ───────────────────────────────────────────────────
 
   @override
   void initState() {
@@ -66,46 +79,12 @@ class _AppLockManagerState extends State<AppLockManager>
     super.dispose();
   }
 
-  // ── Settings ─────────────────────────────────────────────────
-
-  Future<void> _loadSecuritySettings() async {
-    setState(() => _isInitializing = true);
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    final settings = await _securityService.loadSettings();
-    final hasBio = await AuthHelper.canCheckBiometrics();
-    final hasPin = await _pinService.hasPin();
-    if (!mounted) return;
-
-    _isAppLockActiveInSettings = settings.appLockEnabled;
-    _idleMinutes = settings.timeoutMinutes;
-    _hasBiometrics = hasBio;
-    _hasCustomPin = hasPin;
-    _isInitializing = false;
-
-    if (_isAppLockActiveInSettings) {
-      _lockApp(triggerEvent: 'app_locked');
-    }
-  }
-
-  Future<void> _reloadSettings() async {
-    final settings = await _securityService.loadSettings();
-    final hasBio = await AuthHelper.canCheckBiometrics();
-    final hasPin = await _pinService.hasPin();
-    if (!mounted) return;
-
-    _isAppLockActiveInSettings = settings.appLockEnabled;
-    _idleMinutes = settings.timeoutMinutes;
-    _hasBiometrics = hasBio;
-    _hasCustomPin = hasPin;
-  }
-
-  // ── Lifecycle ─────────────────────────────────────────────────
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      if (!_isInitializing) {
+      // Jangan set flag kalau sedang proses biometrik
+      if (_lockState != _LockState.initializing &&
+          _lockState != _LockState.biometricPending) {
         _wasSentToBackground = true;
         _idleTimer?.cancel();
       }
@@ -116,74 +95,149 @@ class _AppLockManagerState extends State<AppLockManager>
     }
   }
 
-  Future<void> _onResumeFromBackground() async {
-    await _reloadSettings();
+  // ── Settings ────────────────────────────────────────────────────
+
+  Future<void> _loadSecuritySettings() async {
+    _lockState = _LockState.initializing;
+    _showOverlay();
+
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    final results = await Future.wait([
+      _securityService.loadSettings(),
+      AuthHelper.canCheckBiometrics(),
+      _pinService.hasPin(),
+    ]);
+
+    if (!mounted) return;
+
+    final settings = results[0] as SecuritySettings;
+    _isAppLockActiveInSettings = settings.appLockEnabled;
+    _idleMinutes = settings.timeoutMinutes;
+    _biometricEnabledByUser = settings.biometricEnabled;
+    _hasBiometrics = results[1] as bool;
+    _hasCustomPin = results[2] as bool;
+
     if (_isAppLockActiveInSettings) {
-      _lockApp(triggerEvent: 'app_locked');
+      _transisiKeLock(triggerEvent: 'app_locked');
     } else {
+      _lockState = _LockState.unlocked;
+      _removeOverlay();
       _startTimer();
     }
   }
 
-  // ── Timer ─────────────────────────────────────────────────────
+  Future<void> _reloadSettings() async {
+    final results = await Future.wait([
+      _securityService.loadSettings(),
+      AuthHelper.canCheckBiometrics(),
+      _pinService.hasPin(),
+    ]);
+
+    if (!mounted) return;
+
+    final settings = results[0] as SecuritySettings;
+    _isAppLockActiveInSettings = settings.appLockEnabled;
+    _idleMinutes = settings.timeoutMinutes;
+    _biometricEnabledByUser = settings.biometricEnabled;
+    _hasBiometrics = results[1] as bool;
+    _hasCustomPin = results[2] as bool;
+  }
+
+  Future<void> _onResumeFromBackground() async {
+    await _reloadSettings();
+    if (!mounted) return;
+
+    if (_isAppLockActiveInSettings) {
+      _transisiKeLock(triggerEvent: 'app_locked');
+    } else {
+      _startTimer();
+    }
+
+    // Auto backup fire-and-forget
+    try {
+      final cloud = context.read<CloudSyncController>();
+      final prefs = await SharedPreferences.getInstance();
+      final frequency =
+          prefs.getString('cloud_backup_frequency') ?? '1x sehari';
+
+      AutoBackupService()
+          .checkAndRun(
+            frequency: frequency,
+            cloudEnabled: cloud.isLoggedIn,
+            cloudController: cloud,
+          )
+          .catchError((_) {});
+    } catch (_) {}
+  }
+  // ── Timer ───────────────────────────────────────────────────────
 
   void _startTimer() {
     _idleTimer?.cancel();
     if (!_isAppLockActiveInSettings || _idleMinutes == 0) return;
-    if (_isLocked || _isInitializing) return;
+    if (_lockState != _LockState.unlocked) return;
 
     _idleTimer = Timer(Duration(minutes: _idleMinutes), () {
-      _lockApp(triggerEvent: 'timeout_locked');
+      _transisiKeLock(triggerEvent: 'timeout_locked');
     });
   }
 
   void _resetTimer() {
-    if (!_isLocked) _startTimer();
+    if (_lockState == _LockState.unlocked) _startTimer();
   }
 
-  // ── Lock / Unlock ─────────────────────────────────────────────
+  // ── Lock ────────────────────────────────────────────────────────
 
-  Future<void> _lockApp({String? triggerEvent}) async {
-    if (_isInitializing || _isLocked) return;
-
-    if (triggerEvent != null) {
-      await _securityService.log(triggerEvent, 'system_auto');
-    }
+  void _transisiKeLock({String? triggerEvent}) {
+    // Jangan lock ulang kalau sedang proses
+    if (_lockState == _LockState.initializing ||
+        _lockState == _LockState.biometricPending)
+      return;
 
     _idleTimer?.cancel();
-    _hasCustomPin = await _pinService.hasPin();
 
-    if (!mounted) return;
+    // Log fire-and-forget agar tidak block UI
+    if (triggerEvent != null) {
+      _securityService.log(triggerEvent, 'system_auto').catchError((_) {});
+    }
 
-    _isLocked = true;
+    // Refresh hasCustomPin di background
+    _pinService.hasPin().then((val) {
+      if (mounted) _hasCustomPin = val;
+    });
+
     _enteredPin = '';
-    _lockMode = _hasBiometrics ? 'biometric' : 'pin';
-
+    _lockState = _LockState.pinRequired; // selalu mulai dari PIN
     _showOverlay();
 
-    if (_hasBiometrics) {
-      _triggerBiometric();
+    // Biometrik popup otomatis di atas numpad, jika user aktifkan
+    if (_biometricEnabledByUser && _hasBiometrics) {
+      Future.delayed(const Duration(milliseconds: 200), _triggerBiometric);
     }
   }
 
   void _bukaKunci() {
     if (!mounted) return;
-    _isLocked = false;
-    _isInitializing = false;
+    _lockState = _LockState.unlocked;
     _enteredPin = '';
     _removeOverlay();
     _startTimer();
   }
 
-  // ── Overlay ───────────────────────────────────────────────────
+  // ── Overlay ─────────────────────────────────────────────────────
 
   void _showOverlay() {
-    _removeOverlay(); // pastikan tidak double
-    final overlayState = Overlay.maybeOf(context);
-    if (overlayState == null) return;
-
-    _overlayEntry = OverlayEntry(builder: (_) => _LockOverlay(state: this));
-    overlayState.insert(_overlayEntry!);
+    if (_overlayEntry != null) {
+      _refreshOverlay();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final overlayState = Overlay.maybeOf(context);
+      if (overlayState == null) return;
+      _overlayEntry = OverlayEntry(builder: (_) => _LockOverlay(state: this));
+      overlayState.insert(_overlayEntry!);
+    });
   }
 
   void _removeOverlay() {
@@ -195,10 +249,11 @@ class _AppLockManagerState extends State<AppLockManager>
     _overlayEntry?.markNeedsBuild();
   }
 
-  // ── Biometrik ─────────────────────────────────────────────────
+  // ── Biometrik ───────────────────────────────────────────────────
 
   Future<void> _triggerBiometric() async {
-    _isInitializing = true;
+    if (!mounted) return;
+    _lockState = _LockState.biometricPending;
     _refreshOverlay();
 
     final authResult = await AuthHelper.authenticateWithResult(
@@ -208,27 +263,19 @@ class _AppLockManagerState extends State<AppLockManager>
     if (!mounted) return;
 
     if (authResult == AuthResult.success) {
-      await _securityService.log('unlock_success', 'local_auth');
+      _securityService.log('unlock_success', 'local_auth').catchError((_) {});
       _bukaKunci();
-    } else if (authResult == AuthResult.noBiometrics) {
-      _isInitializing = false;
-      _lockMode = _hasCustomPin ? 'pin' : 'biometric';
-      if (!_hasCustomPin) {
-        _bukaKunci();
-      } else {
-        _refreshOverlay();
-      }
     } else {
-      // user tekan back / gagal → tetap di layar biometrik
-      _isInitializing = false;
-      _lockMode = 'biometric';
+      // Gagal/batal → kembali ke numpad
+      _lockState = _LockState.pinRequired;
       _refreshOverlay();
     }
   }
 
-  // ── PIN ───────────────────────────────────────────────────────
+  // ── PIN ─────────────────────────────────────────────────────────
 
   void _onNumPress(String num) {
+    if (_lockState != _LockState.pinRequired) return;
     if (_enteredPin.length < 6) {
       _enteredPin += num;
       _refreshOverlay();
@@ -248,26 +295,22 @@ class _AppLockManagerState extends State<AppLockManager>
     if (!mounted) return;
 
     if (isValid) {
-      await _securityService.log('unlock_success', 'custom_pin');
+      _securityService.log('unlock_success', 'custom_pin').catchError((_) {});
       _bukaKunci();
     } else {
-      await _securityService.log('unlock_failed', 'custom_pin');
+      _securityService.log('unlock_failed', 'custom_pin').catchError((_) {});
       _enteredPin = '';
       _refreshOverlay();
-
-      final ctx = context;
-      if (mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          const SnackBar(
-            content: Text('PIN Salah!'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('PIN Salah!'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
-  // ── Build ─────────────────────────────────────────────────────
+  // ── Build ────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -290,68 +333,17 @@ class _LockOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    if (state._isInitializing) {
+    // Loading atau biometrik sedang berjalan di background
+    if (state._lockState == _LockState.initializing ||
+        state._lockState == _LockState.biometricPending) {
       return Material(
         color: theme.colorScheme.surface,
         child: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (state._lockMode == 'biometric') {
-      return _buildBiometricScreen(context, theme);
-    }
-
+    // Selalu tampilkan numpad PIN
     return _buildPinScreen(context, theme);
-  }
-
-  Widget _buildBiometricScreen(BuildContext context, ThemeData theme) {
-    return Material(
-      color: theme.colorScheme.surface,
-      child: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.lock, size: 60, color: Colors.teal),
-              const SizedBox(height: 16),
-              const Text(
-                'Aplikasi Terkunci',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Gunakan sidik jari atau wajah untuk membuka',
-                style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 48),
-              ElevatedButton.icon(
-                onPressed: state._triggerBiometric,
-                icon: const Icon(Icons.fingerprint, size: 28),
-                label: const Text('Gunakan Sidik Jari / Wajah'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                ),
-              ),
-              if (state._hasCustomPin) ...[
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () {
-                    state._lockMode = 'pin';
-                    state._enteredPin = '';
-                    state._refreshOverlay();
-                  },
-                  child: const Text('Gunakan PIN Aplikasi'),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildPinScreen(BuildContext context, ThemeData theme) {
@@ -368,6 +360,8 @@ class _LockOverlay extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 32),
+
+            // Indikator titik PIN
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(6, (index) {
@@ -385,6 +379,8 @@ class _LockOverlay extends StatelessWidget {
               }),
             ),
             const SizedBox(height: 48),
+
+            // Numpad
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: GridView.builder(
@@ -427,14 +423,12 @@ class _LockOverlay extends StatelessWidget {
                 },
               ),
             ),
-            if (state._hasBiometrics) ...[
+
+            // Tombol sidik jari — hanya jika user mengaktifkannya
+            if (state._biometricEnabledByUser && state._hasBiometrics) ...[
               const SizedBox(height: 16),
               TextButton.icon(
-                onPressed: () {
-                  state._lockMode = 'biometric';
-                  state._enteredPin = '';
-                  state._refreshOverlay();
-                },
+                onPressed: state._triggerBiometric,
                 icon: const Icon(Icons.fingerprint, size: 24),
                 label: const Text('Gunakan Sidik Jari'),
               ),

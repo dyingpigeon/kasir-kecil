@@ -29,7 +29,6 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ProdukController()),
         ChangeNotifierProvider(create: (_) => AppSettingController()),
         ChangeNotifierProvider(create: (_) => PrinterController()),
-        // ChangeNotifierProvider(create: (_) => CloudSyncController()),
         ChangeNotifierProvider.value(value: cloudSyncController),
       ],
       child: const MyApp(),
