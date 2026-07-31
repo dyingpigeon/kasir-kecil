@@ -29,9 +29,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
 
   final TextEditingController _jumlahController = TextEditingController();
   final TextEditingController _modalController = TextEditingController();
-  final TextEditingController _tanggalController = TextEditingController(
-    text: "29 Mei 2026",
-  );
+  late final TextEditingController _tanggalController;
   final TextEditingController _catatanController = TextEditingController();
   final TextEditingController _sellPriceOverrideController =
       TextEditingController();
@@ -48,6 +46,10 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     super.initState();
     _controller = context.read<ProdukController>();
     _totalStockPreview = widget.currentStock;
+    final now = DateTime.now();
+    final formattedNow =
+        "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+    _tanggalController = TextEditingController(text: formattedNow);
   }
 
   @override
@@ -112,6 +114,18 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     }
 
     setState(() => _isLoading = true);
+
+    if (_aktifkanExpiredAt && _expiredAtController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            "Tanggal expired wajib dipilih jika fitur expired diaktifkan!",
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
 
     try {
       await _controller.tambahBatchRestock(
@@ -341,12 +355,44 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                         const SizedBox(height: 16),
 
                         // TANGGAL MASUK
+                        // TANGGAL MASUK (dengan Date Picker)
                         _buildLabel("Tanggal Masuk", colorScheme: colorScheme),
                         const SizedBox(height: 4),
-                        _buildTextField(
-                          controller: _tanggalController,
-                          hint: "Pilih tanggal",
-                          colorScheme: colorScheme,
+                        GestureDetector(
+                          onTap: () async {
+                            // Ambil tanggal dari controller jika sudah terisi, atau default ke hari ini
+                            DateTime initialDate = DateTime.now();
+                            if (_tanggalController.text.isNotEmpty) {
+                              initialDate =
+                                  DateTime.tryParse(_tanggalController.text) ??
+                                  DateTime.now();
+                            }
+
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: initialDate,
+                              firstDate: DateTime(
+                                2000,
+                              ), // Bisa pilih faktur tanggal lampau
+                              lastDate:
+                                  DateTime.now(), // Maksimal hari ini (tanggal masuk stok)
+                            );
+
+                            if (picked != null) {
+                              setState(() {
+                                // Format YYYY-MM-DD untuk SQLite
+                                _tanggalController.text =
+                                    "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                              });
+                            }
+                          },
+                          child: AbsorbPointer(
+                            child: _buildTextField(
+                              controller: _tanggalController,
+                              hint: "Pilih tanggal masuk",
+                              colorScheme: colorScheme,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 16),
 

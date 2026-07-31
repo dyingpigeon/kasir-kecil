@@ -67,7 +67,9 @@ class _AppLockManagerState extends State<AppLockManager>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppLockNavigatorObserver.instance._attach(this);
-    _loadSecuritySettings();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadSecuritySettings();
+    });
   }
 
   @override
@@ -98,10 +100,11 @@ class _AppLockManagerState extends State<AppLockManager>
   // ── Settings ────────────────────────────────────────────────────
 
   Future<void> _loadSecuritySettings() async {
+    print("DEBUG: _loadSecuritySettings START");
     _lockState = _LockState.initializing;
-    _showOverlay();
+    // _showOverlay();
 
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 800));
 
     final results = await Future.wait([
       _securityService.loadSettings(),
@@ -112,6 +115,11 @@ class _AppLockManagerState extends State<AppLockManager>
     if (!mounted) return;
 
     final settings = results[0] as SecuritySettings;
+    print(
+      "DEBUG: appLockEnabled=${settings.appLockEnabled}, biometric=${settings.biometricEnabled}",
+    );
+    print("DEBUG: hasBiometrics=${results[1]}, hasPin=${results[2]}");
+
     _isAppLockActiveInSettings = settings.appLockEnabled;
     _idleMinutes = settings.timeoutMinutes;
     _biometricEnabledByUser = settings.biometricEnabled;
@@ -119,8 +127,11 @@ class _AppLockManagerState extends State<AppLockManager>
     _hasCustomPin = results[2] as bool;
 
     if (_isAppLockActiveInSettings) {
+      _lockState = _LockState.unlocked;
+      print("DEBUG: masuk _transisiKeLock");
       _transisiKeLock(triggerEvent: 'app_locked');
     } else {
+      print("DEBUG: app lock tidak aktif, unlock");
       _lockState = _LockState.unlocked;
       _removeOverlay();
       _startTimer();
@@ -154,21 +165,26 @@ class _AppLockManagerState extends State<AppLockManager>
       _startTimer();
     }
 
-    // Auto backup fire-and-forget
-    try {
-      final cloud = context.read<CloudSyncController>();
-      final prefs = await SharedPreferences.getInstance();
-      final frequency =
-          prefs.getString('cloud_backup_frequency') ?? '1x sehari';
-
-      AutoBackupService()
-          .checkAndRun(
-            frequency: frequency,
-            cloudEnabled: cloud.isLoggedIn,
-            cloudController: cloud,
-          )
-          .catchError((_) {});
-    } catch (_) {}
+    // Delay backup agar DB tidak bentrok dengan load data awal
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      try {
+        final cloud = context.read<CloudSyncController>();
+        final prefs = SharedPreferences.getInstance();
+        prefs.then((p) {
+          final frequency =
+              p.getString('cloud_backup_frequency') ?? '1x sehari';
+          AutoBackupService()
+              .checkAndRun(
+                frequency: frequency,
+                autoBackupEnabled: cloud.autoBackupEnabled,
+                cloudEnabled: cloud.isLoggedIn,
+                cloudController: cloud,
+              )
+              .catchError((_) {});
+        });
+      } catch (_) {}
+    });
   }
   // ── Timer ───────────────────────────────────────────────────────
 
@@ -189,10 +205,12 @@ class _AppLockManagerState extends State<AppLockManager>
   // ── Lock ────────────────────────────────────────────────────────
 
   void _transisiKeLock({String? triggerEvent}) {
-    // Jangan lock ulang kalau sedang proses
+    print("DEBUG: _transisiKeLock dipanggil, lockState=$_lockState");
     if (_lockState == _LockState.initializing ||
-        _lockState == _LockState.biometricPending)
+        _lockState == _LockState.biometricPending) {
+      print("DEBUG: _transisiKeLock di-skip karena state=$_lockState");
       return;
+    }
 
     _idleTimer?.cancel();
 
@@ -212,8 +230,11 @@ class _AppLockManagerState extends State<AppLockManager>
 
     // Biometrik popup otomatis di atas numpad, jika user aktifkan
     if (_biometricEnabledByUser && _hasBiometrics) {
-      Future.delayed(const Duration(milliseconds: 200), _triggerBiometric);
+      Future.delayed(const Duration(milliseconds: 1000), _triggerBiometric);
     }
+    print(
+      "DEBUG: overlay akan ditampilkan, biometricEnabled=$_biometricEnabledByUser, hasBio=$_hasBiometrics",
+    );
   }
 
   void _bukaKunci() {
@@ -228,15 +249,39 @@ class _AppLockManagerState extends State<AppLockManager>
 
   void _showOverlay() {
     if (_overlayEntry != null) {
+      print("DEBUG: overlay sudah ada, refresh saja");
+
       _refreshOverlay();
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final overlayState = Overlay.maybeOf(context);
-      if (overlayState == null) return;
+
+    // Coba langsung dulu
+    final overlayState = Overlay.maybeOf(context);
+    if (overlayState != null) {
       _overlayEntry = OverlayEntry(builder: (_) => _LockOverlay(state: this));
       overlayState.insert(_overlayEntry!);
+      return;
+    }
+
+    // Fallback: pakai postFrameCallback jika Overlay belum siap
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _overlayEntry != null) return;
+      final overlay = Overlay.maybeOf(context);
+      if (overlay == null) {
+        // Coba sekali lagi di frame berikutnya
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _overlayEntry != null) return;
+          final overlay2 = Overlay.maybeOf(context);
+          if (overlay2 == null) return;
+          _overlayEntry = OverlayEntry(
+            builder: (_) => _LockOverlay(state: this),
+          );
+          overlay2.insert(_overlayEntry!);
+        });
+        return;
+      }
+      _overlayEntry = OverlayEntry(builder: (_) => _LockOverlay(state: this));
+      overlay.insert(_overlayEntry!);
     });
   }
 

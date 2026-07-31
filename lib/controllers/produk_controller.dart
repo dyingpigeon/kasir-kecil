@@ -183,11 +183,16 @@ class ProdukController extends ChangeNotifier {
     final db = await DatabaseCore.instance.database;
 
     // 1. Data master produk
-    final prodData = await db.query(
-      'products',
-      where: 'id = ?',
-      whereArgs: [productId],
+    final prodData = await db.rawQuery(
+      '''
+        SELECT p.*, c.name AS category_name
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE p.id = ?
+      ''',
+      [productId],
     );
+
     if (prodData.isNotEmpty) _selectedProduct = Map.from(prodData.first);
 
     // 2. Batch aktif (Urut FIFO)

@@ -14,8 +14,15 @@ class AutoBackupService {
   Future<void> checkAndRun({
     required String frequency,
     required bool cloudEnabled,
+    required bool autoBackupEnabled,
     required CloudSyncController cloudController,
   }) async {
+    final autoEnabled = await _dbHelper.backup.getAutoBackupEnabled();
+    if (!autoEnabled) {
+      print("⏭️ Auto backup dinonaktifkan oleh user.");
+      return;
+    }
+
     final shouldBackup = await _shouldBackup(frequency);
     if (!shouldBackup) {
       print("⏭️ Auto backup dilewati — belum waktunya.");

@@ -38,9 +38,19 @@ class SeedSettings {
         'note': 'Durasi timeout sebelum app terkunci otomatis',
       },
       {
+        'key': 'biometric_enabled',
+        'value': '0',
+        'note': '1 = biometrik aktif untuk app lock',
+      },
+      {
+        'key': 'auto_backup_enabled',
+        'value': '1',
+        'note': '1 = backup otomatis aktif',
+      },
+      {
         'key': 'backup_frequency',
-        'value': '2',
-        'note': 'Jumlah backup per hari',
+        'value': '1x sehari',
+        'note': 'Frekuensi backup otomatis',
       },
       {
         'key': 'backup_time_1',
@@ -85,6 +95,13 @@ class SeedSettings {
       },
       {'key': 'google_account_name', 'value': '', 'note': 'Nama akun Google'},
     ];
-    for (final s in settings) await db.insert('app_settings', s);
+
+    for (final s in settings) {
+      await db.insert(
+        'app_settings',
+        s,
+        conflictAlgorithm: ConflictAlgorithm.ignore, // ← anti duplikat
+      );
+    }
   }
 }

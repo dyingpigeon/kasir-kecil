@@ -173,7 +173,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "${product['vendor'] ?? 'Umum'} · ${product['category_name'] ?? 'Kategori'} · $unitStr · $productBarcode",
+                        "${product['vendor'] ?? 'Umum'} · ${product['category_name'] ?? 'Kategori Error cok'} · $unitStr · $productBarcode",
                         style: TextStyle(
                           color: colorScheme.onSurfaceVariant,
                           fontSize: 12,

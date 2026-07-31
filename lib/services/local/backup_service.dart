@@ -28,14 +28,14 @@ class BackupService {
         return false;
       }
 
-      // Lokasi A: internal app
+      // Lokasi A: internal app — selalu jalan, tidak perlu izin
       final docDir = await getApplicationDocumentsDirectory();
       final internalBackupFile = File(join(docDir.path, _backupFileName));
       await sourceFile.copy(internalBackupFile.path);
 
-      // Lokasi B: Downloads publik
+      // Lokasi B: Downloads publik — hanya saat manual (user yang pencet)
       bool lokalBSukses = false;
-      if (Platform.isAndroid) {
+      if (trigger == 'manual' && Platform.isAndroid) {
         var status = await Permission.manageExternalStorage.status;
         if (!status.isGranted) {
           status = await Permission.manageExternalStorage.request();
@@ -64,12 +64,14 @@ class BackupService {
       await _dbHelper.backup.saveLog(
         type: 'local',
         trigger: trigger,
-        status: lokalBSukses ? 'success' : 'partial', // partial = A ok, B gagal
+        status: trigger == 'manual'
+            ? (lokalBSukses ? 'success' : 'partial')
+            : 'success', // auto hanya lokasi A, selalu success
         fileRef: internalBackupFile.path,
         fileSize: await internalBackupFile.length(),
-        errorMsg: lokalBSukses
-            ? null
-            : 'Izin storage publik ditolak (lokasi A tetap tersimpan)',
+        errorMsg: (trigger == 'manual' && !lokalBSukses)
+            ? 'Izin storage publik ditolak (lokasi A tetap tersimpan)'
+            : null,
       );
 
       return true;
@@ -82,7 +84,7 @@ class BackupService {
       );
       return false;
     }
-  }
+  } 
 
   Future<bool> restoreLokal() async {
     try {

@@ -19,7 +19,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   final TextEditingController _hargaJualController = TextEditingController();
   final TextEditingController _barcodeController = TextEditingController();
 
-  String _selectedKategori = 'Makanan & Minuman';
+  String? _selectedKategori;
   final Set<int> _batchDipilih = {};
   String _selectedSatuan = 'pcs';
   String _inventoryMethod = 'fifo';
@@ -34,7 +34,9 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
         .toList();
   }
 
-  int? _cariCategoryId(String namaKategori) {
+  int? _cariCategoryId(String? namaKategori) {
+    if (namaKategori == null || namaKategori.isEmpty) return null;
+
     try {
       final kategoriDitemukan = _controller.kategoriList.firstWhere(
         (element) =>
@@ -64,6 +66,21 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
     }
   }
 
+  // void _isiFormDariController() {
+  //   final product = _controller.selectedProduct;
+  //   if (product == null) return;
+  //   setState(() {
+  //     _namaController.text = product['name'] ?? '';
+  //     _hargaJualController.text =
+  //         (product['sell_price'] as num?)?.toString() ?? '0';
+  //     _barcodeController.text = product['barcode'] ?? '';
+  //     _selectedKategori = product['category_name'] ?? _selectedKategori;
+  //     _selectedSatuan = product['unit'] ?? _selectedSatuan;
+  //     _inventoryMethod = product['inventory_method'] as String? ?? 'fifo';
+  //     _isFmcg = product['source_data'] == 'fmcg';
+  //   });
+  // }
+
   void _isiFormDariController() {
     final product = _controller.selectedProduct;
     if (product == null) return;
@@ -72,8 +89,17 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
       _hargaJualController.text =
           (product['sell_price'] as num?)?.toString() ?? '0';
       _barcodeController.text = product['barcode'] ?? '';
-      _selectedKategori = product['category_name'] ?? _selectedKategori;
-      _selectedSatuan = product['unit'] ?? _selectedSatuan;
+
+      // Ambil langsung dari hasil JOIN db
+      _selectedKategori = product['category_name'];
+
+      // Satuan dinamis agar tidak crash
+      String unitDariDb = product['unit'] ?? 'pcs';
+      if (!_listSatuan.contains(unitDariDb)) {
+        _listSatuan.add(unitDariDb);
+      }
+      _selectedSatuan = unitDariDb;
+
       _inventoryMethod = product['inventory_method'] as String? ?? 'fifo';
       _isFmcg = product['source_data'] == 'fmcg';
     });

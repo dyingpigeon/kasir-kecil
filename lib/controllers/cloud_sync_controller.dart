@@ -11,6 +11,9 @@ class CloudSyncController extends ChangeNotifier {
   DateTime? lastBackupTime;
   String backupFrequency = '1x sehari';
 
+  bool autoBackupEnabled = true;
+  static const _keyAutoBackup = 'auto_backup_enabled';
+
   static const _keyFrequency = 'cloud_backup_frequency';
 
   CloudSyncController() {
@@ -25,6 +28,9 @@ class CloudSyncController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     backupFrequency = prefs.getString(_keyFrequency) ?? '1x sehari';
 
+    final autoBackupVal = prefs.getBool(_keyAutoBackup) ?? true;
+    autoBackupEnabled = autoBackupVal;
+
     final account = await GoogleDriveService.cekLoginSenyap();
     if (account != null) {
       isLoggedIn = true;
@@ -35,6 +41,15 @@ class CloudSyncController extends ChangeNotifier {
     }
 
     isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> setAutoBackupEnabled(bool enabled) async {
+    autoBackupEnabled = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAutoBackup, enabled);
+    // Simpan juga ke DB
+    await DatabaseHelperNew.instance.backup.setAutoBackupEnabled(enabled);
     notifyListeners();
   }
 

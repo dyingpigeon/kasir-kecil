@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 // global widgets
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart';
-import '../../widgets/scanner_widget.dart';
+import 'package:kasir_kecil/widgets/scanner_widget.dart';
 
 
 // local widgets and screens

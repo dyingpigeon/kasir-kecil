@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿// lib/database/queries/transaction_queries.dart
+import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import '../core/database_core.dart';
 
@@ -39,6 +40,257 @@ class TransactionQueries {
     """,
       [startDate, endDate],
     );
+  }
+
+  /// Ambil data produk berdasarkan barcode (dari view product_stock)
+  Future<Map<String, dynamic>?> getProductStockByBarcode(String barcode) async {
+    final database = await db;
+    final results = await database.query(
+      'product_stock',
+      where: 'barcode = ?',
+      whereArgs: [barcode],
+      limit: 1,
+    );
+    return results.isNotEmpty ? results.first : null;
+  }
+
+  /// Ambil batch stok aktif untuk kalkulasi keranjang (mendukung FIFO/FEFO)
+  Future<List<Map<String, dynamic>>> getAvailableBatches(int productId) async {
+    final database = await db;
+
+    final methodResult = await database.query(
+      'products',
+      columns: ['inventory_method'],
+      where: 'id = ?',
+      whereArgs: [productId],
+      limit: 1,
+    );
+
+    final method = methodResult.isNotEmpty
+        ? (methodResult.first['inventory_method'] as String? ?? 'fifo')
+        : 'fifo';
+
+    final orderBy = method == 'fefo'
+        ? 'expired_at ASC, received_at ASC'
+        : 'received_at ASC';
+
+    return await database.query(
+      'stock_batches',
+      where: 'product_id = ? AND qty_remaining > 0',
+      whereArgs: [productId],
+      orderBy: orderBy,
+    );
+  }
+
+  /// Logika utama penyimpanan transaksi (Transaksi Aman / Bebas Deadlock)
+  Future<String?> prosesSimpanTransaksi(
+    List<Map<String, dynamic>> keranjang,
+    double totalBelanja,
+    double uangDiterima,
+    double kembalian,
+    String invoiceNumber,
+  ) async {
+    final database = await db;
+
+    try {
+      await database.transaction((txn) async {
+        // 1. Simpan header transaksi awal
+        int transactionId = await txn.insert('transactions', {
+          'invoice_number': invoiceNumber,
+          'total_amount': totalBelanja,
+          'amount_paid': uangDiterima,
+          'change_amount': kembalian,
+          'total_hpp': 0,
+          'gross_profit': 0,
+          'status': 'completed',
+        });
+
+        double totalHpp = 0;
+
+        // 2. Pemrosesan pengurangan stok dan pencatatan item
+        for (final item in keranjang) {
+          double hppAktualTotal = 0.0;
+          double qty = item['qty'] as double;
+          String productType = item['product_type'] as String;
+          double sellPriceItem = item['sell_price'] as double;
+
+          if (productType == 'physical' && item['product_id'] != null) {
+            double qtyHarusDipotong = qty;
+
+            // Cek inventory method di dalam transaksi
+            final methodResult = await txn.query(
+              'products',
+              columns: ['inventory_method'],
+              where: 'id = ?',
+              whereArgs: [item['product_id']],
+            );
+            final method = methodResult.isNotEmpty
+                ? (methodResult.first['inventory_method'] as String? ?? 'fifo')
+                : 'fifo';
+            final orderBy = method == 'fefo'
+                ? 'expired_at ASC, received_at ASC'
+                : 'received_at ASC';
+
+            final batches = await txn.query(
+              'stock_batches',
+              where: 'product_id = ? AND qty_remaining > 0',
+              whereArgs: [item['product_id']],
+              orderBy: orderBy,
+            );
+
+            for (final batch in batches) {
+              if (qtyHarusDipotong <= 0) break;
+
+              double sisaBatch = (batch['qty_remaining'] as num).toDouble();
+              double potong = qtyHarusDipotong <= sisaBatch
+                  ? qtyHarusDipotong
+                  : sisaBatch;
+              double modalBatch = (batch['purchase_price'] as num).toDouble();
+
+              final double? batchSellPriceOverride =
+                  (batch['sell_price'] != null)
+                  ? (batch['sell_price'] as num).toDouble()
+                  : null;
+              final double sellPriceBatchAktual =
+                  batchSellPriceOverride ??
+                  (item['default_sell_price'] as double? ?? sellPriceItem);
+
+              // Update stok batch
+              await txn.rawUpdate(
+                'UPDATE stock_batches SET qty_remaining = qty_remaining - ?, updated_at = ? WHERE id = ?',
+                [potong, DateTime.now().toLocal().toString(), batch['id']],
+              );
+
+              // Insert item
+              int txItemId = await txn.insert('transaction_items', {
+                'transaction_id': transactionId,
+                'product_id': item['product_id'],
+                'product_name': item['product_name'],
+                'product_type': productType,
+                'sell_price': sellPriceBatchAktual,
+                'hpp_per_unit': modalBatch,
+                'qty': potong,
+                'subtotal': sellPriceBatchAktual * potong,
+                'total_hpp': modalBatch * potong,
+              });
+
+              // Catat deduksi
+              await txn.insert('stock_deductions', {
+                'transaction_item_id': txItemId,
+                'batch_id': batch['id'],
+                'qty_deducted': potong,
+                'hpp_per_unit': modalBatch,
+              });
+
+              hppAktualTotal += modalBatch * potong;
+              qtyHarusDipotong -= potong;
+            }
+
+            // Skenario stok minus
+            if (qtyHarusDipotong > 0) {
+              await txn.insert('transaction_items', {
+                'transaction_id': transactionId,
+                'product_id': item['product_id'],
+                'product_name': item['product_name'],
+                'product_type': productType,
+                'sell_price': sellPriceItem,
+                'hpp_per_unit': 0,
+                'qty': qtyHarusDipotong,
+                'subtotal': sellPriceItem * qtyHarusDipotong,
+                'total_hpp': 0,
+              });
+            }
+          } else {
+            // Produk layanan/jasa
+            await txn.insert('transaction_items', {
+              'transaction_id': transactionId,
+              'product_id': item['product_id'],
+              'product_name': item['product_name'],
+              'product_type': productType,
+              'sell_price': sellPriceItem,
+              'hpp_per_unit': 0,
+              'qty': qty,
+              'subtotal': sellPriceItem * qty,
+              'total_hpp': 0,
+            });
+          }
+
+          totalHpp += hppAktualTotal;
+        }
+
+        // 3. Finalisasi profit
+        double grossProfit = totalBelanja - totalHpp;
+        await txn.update(
+          'transactions',
+          {
+            'total_hpp': totalHpp,
+            'gross_profit': grossProfit,
+            'updated_at': DateTime.now().toLocal().toString(),
+          },
+          where: 'id = ?',
+          whereArgs: [transactionId],
+        );
+      });
+
+      return invoiceNumber;
+    } catch (e) {
+      debugPrint('Error simpan transaksi: $e');
+      return null;
+    }
+  }
+
+  /// Rollback transaksi (Void)
+  Future<bool> prosesVoidTransaksi({
+    required int transactionId,
+    required String alasan,
+  }) async {
+    final database = await db;
+    try {
+      await database.transaction((txn) async {
+        await txn.update(
+          'transactions',
+          {
+            'status': 'voided',
+            'voided_at': DateTime.now().toLocal().toString(),
+            'void_reason': alasan,
+            'updated_at': DateTime.now().toLocal().toString(),
+          },
+          where: 'id = ?',
+          whereArgs: [transactionId],
+        );
+
+        final items = await txn.query(
+          'transaction_items',
+          where: 'transaction_id = ?',
+          whereArgs: [transactionId],
+        );
+
+        for (final item in items) {
+          if (item['product_type'] == 'service') continue;
+
+          final deductions = await txn.query(
+            'stock_deductions',
+            where: 'transaction_item_id = ?',
+            whereArgs: [item['id']],
+          );
+
+          for (final deduction in deductions) {
+            await txn.rawUpdate(
+              'UPDATE stock_batches SET qty_remaining = qty_remaining + ?, updated_at = ? WHERE id = ?',
+              [
+                deduction['qty_deducted'],
+                DateTime.now().toLocal().toString(),
+                deduction['batch_id'],
+              ],
+            );
+          }
+        }
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Error void transaksi: $e');
+      return false;
+    }
   }
 
   /// Debug: cek semua isi tabel transaksi

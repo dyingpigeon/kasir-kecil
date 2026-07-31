@@ -16,12 +16,16 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
   String frequency = '2x sehari';
   final BackupService _backupService = BackupService();
   late final CloudSyncController _cloudController;
+  // late final SecurityController _settigsController;
+  bool _autoBackupEnabled = true; // ← tambah field ini
 
   @override
   void initState() {
     super.initState();
-    // Inisialisasi controller
     _cloudController = context.read<CloudSyncController>();
+    // Inisialisasi controller
+    // _settigsController = SecurityController();
+    _autoBackupEnabled = _cloudController.autoBackupEnabled;
     frequency = _cloudController.backupFrequency; // ← tambah in
   }
 
@@ -268,6 +272,17 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    SwitchListTile(
+                      value: _autoBackupEnabled,
+                      onChanged: (val) {
+                        setState(() => _autoBackupEnabled = val);
+                        _cloudController.setAutoBackupEnabled(val);
+                      },
+                      title: const Text('Backup Otomatis'),
+                      subtitle: const Text(
+                        'Jalankan backup saat aplikasi dibuka',
+                      ),
+                    ),
 
                     // ── PANEL FREKUENSI DAN TIME TILE ──
                     Container(

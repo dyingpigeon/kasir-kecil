@@ -48,4 +48,24 @@ class BackupQueries {
     );
     return result.isNotEmpty ? result.first : null;
   }
+
+  // Di BackupQueries
+  Future<bool> getAutoBackupEnabled() async {
+    final database = await db;
+    final result = await database.query(
+      'app_settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: ['auto_backup_enabled'],
+    );
+    return result.isEmpty || result.first['value'] == '1'; // default true
+  }
+
+  Future<void> setAutoBackupEnabled(bool enabled) async {
+    final database = await db;
+    await database.insert('app_settings', {
+      'key': 'auto_backup_enabled',
+      'value': enabled ? '1' : '0',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 }
