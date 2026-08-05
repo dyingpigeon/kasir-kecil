@@ -1,24 +1,23 @@
+// lib/components/laporan_action_buttons.dart
 import 'package:flutter/material.dart';
-import 'package:kasir_kecil/screens/audit/audit_list_screen.dart';
 
-// ==========================================
-// TOMBOL AKSI: SHARE (2/3) + AUDIT (1/3)
-// ==========================================
 class LaporanActionButtons extends StatelessWidget {
   final bool showAudit;
-  final VoidCallback? onPdfPressed;
-  final VoidCallback? onWaPressed;
-  final VoidCallback? onCsvPressed;
-  final VoidCallback? onXlsxPressed;
+
+  // Murni hanya menerima Callback (fungsi lemparan dari luar)
+  final VoidCallback onPdfPressed;
+  final VoidCallback onWaPressed;
+  final VoidCallback onCsvPressed;
+  final VoidCallback onXlsxPressed;
   final VoidCallback? onAuditPressed;
 
   const LaporanActionButtons({
     super.key,
     this.showAudit = true,
-    this.onPdfPressed,
-    this.onWaPressed,
-    this.onCsvPressed,
-    this.onXlsxPressed,
+    required this.onPdfPressed,
+    required this.onWaPressed,
+    required this.onCsvPressed,
+    required this.onXlsxPressed,
     this.onAuditPressed,
   });
 
@@ -67,16 +66,8 @@ class LaporanActionButtons extends StatelessWidget {
                     icon: Icons.picture_as_pdf,
                     label: 'PDF',
                     onTap: () {
-                      Navigator.pop(ctx);
-                      if (onPdfPressed != null) {
-                        onPdfPressed!();
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Fitur PDF coming soon'),
-                          ),
-                        );
-                      }
+                      Navigator.pop(ctx); // Tutup bottom sheet
+                      onPdfPressed(); // Panggil callback
                     },
                   ),
                   _buildShareOption(
@@ -85,15 +76,7 @@ class LaporanActionButtons extends StatelessWidget {
                     label: 'Teks WA',
                     onTap: () {
                       Navigator.pop(ctx);
-                      if (onWaPressed != null) {
-                        onWaPressed!();
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Fitur Teks WA coming soon'),
-                          ),
-                        );
-                      }
+                      onWaPressed();
                     },
                   ),
                   _buildShareOption(
@@ -102,15 +85,7 @@ class LaporanActionButtons extends StatelessWidget {
                     label: 'CSV',
                     onTap: () {
                       Navigator.pop(ctx);
-                      if (onCsvPressed != null) {
-                        onCsvPressed!();
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Fitur CSV coming soon'),
-                          ),
-                        );
-                      }
+                      onCsvPressed();
                     },
                   ),
                   _buildShareOption(
@@ -119,15 +94,7 @@ class LaporanActionButtons extends StatelessWidget {
                     label: 'XLSX',
                     onTap: () {
                       Navigator.pop(ctx);
-                      if (onXlsxPressed != null) {
-                        onXlsxPressed!();
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Fitur XLSX coming soon'),
-                          ),
-                        );
-                      }
+                      onXlsxPressed();
                     },
                   ),
                 ],
@@ -154,12 +121,9 @@ class LaporanActionButtons extends StatelessWidget {
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
-          // border: Border.all(
-          //   color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          // ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Colors.black.withOpacity(0.03),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -188,13 +152,14 @@ class LaporanActionButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    // Logika UI untuk memunculkan/menyembunyikan tombol Audit tetap di sini
     if (!showAudit) {
       return Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.primary.withValues(alpha: 0.2),
+              color: colorScheme.primary.withOpacity(0.2),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -224,7 +189,7 @@ class LaporanActionButtons extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: colorScheme.primary.withValues(alpha: 0.2),
+                  color: colorScheme.primary.withOpacity(0.2),
                   blurRadius: 8,
                   offset: const Offset(0, 3),
                 ),
@@ -249,23 +214,14 @@ class LaporanActionButtons extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
+                  color: Colors.black.withOpacity(0.03),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: OutlinedButton.icon(
-              onPressed:
-                  onAuditPressed ??
-                  () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AuditListScreen(),
-                      ),
-                    );
-                  },
+              onPressed: onAuditPressed,
               icon: const Icon(Icons.assignment),
               label: const Text('Audit'),
               style: OutlinedButton.styleFrom(

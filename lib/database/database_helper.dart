@@ -1420,12 +1420,16 @@
 
 // lib/database/database_helper.dart
 
+import 'package:kasir_kecil/database/queries/audit_queries.dart';
+import 'package:kasir_kecil/database/queries/image_queries.dart';
+
 import 'queries/product_queries.dart';
 import 'queries/transaction_queries.dart';
 import 'queries/setting_queries.dart';
 import 'queries/security_queries.dart';
 import 'queries/notification_queries.dart'; // ← tambah
 import 'queries/backup_queries.dart'; // ← tambah
+import 'queries/laporan_queries.dart';
 
 class DatabaseHelperNew {
   DatabaseHelperNew._();
@@ -1437,4 +1441,7 @@ class DatabaseHelperNew {
   final SecurityQueries security = SecurityQueries();
   final NotificationQueries notification = NotificationQueries(); // ← tambah
   final BackupQueries backup = BackupQueries(); // ← tambah
+  final LaporanQueries laporan = LaporanQueries();
+  final AuditQueries audit = AuditQueries();
+  final ImageQueries image = ImageQueries();
 }

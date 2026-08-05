@@ -30,7 +30,8 @@ class MonthlyLaporanView extends StatelessWidget {
   });
 
   String _fmt(double angka) {
-    if (angka >= 1000000) return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
+    if (angka >= 1000000)
+      return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
     if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
     return 'Rp ${angka.toStringAsFixed(0)}';
   }
@@ -44,10 +45,16 @@ class MonthlyLaporanView extends StatelessWidget {
     final margin = omzet > 0 ? (labaBersih / omzet) * 100 : 0.0;
 
     // Ekstrak data untuk keperluan BarChartWidget
-    final List<String> chartLabels = dailySummaries.map((e) => e['date'].toString().split('-').last).toList();
+    final List<String> chartLabels = dailySummaries
+        .map((e) => e['date'].toString().split('-').last)
+        .toList();
     final List<int> chartHeights = dailySummaries.map((e) {
-      final val = double.tryParse(e['total'].toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
-      return (val / 10000).clamp(1, 10).toInt(); // Normalisasi skala tinggi batang
+      final val =
+          double.tryParse(
+            e['total'].toString().replaceAll(RegExp(r'[^0-9.]'), ''),
+          ) ??
+          0.0;
+      return (val / 10000).clamp(1, 10).toInt();
     }).toList();
 
     return Column(
@@ -57,7 +64,11 @@ class MonthlyLaporanView extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton(
-              icon: Icon(Icons.arrow_back_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              icon: Icon(
+                Icons.arrow_back_ios,
+                size: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
               onPressed: onPrevMonth,
             ),
             Text(
@@ -69,7 +80,11 @@ class MonthlyLaporanView extends StatelessWidget {
               ),
             ),
             IconButton(
-              icon: Icon(Icons.arrow_forward_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              icon: Icon(
+                Icons.arrow_forward_ios,
+                size: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
               onPressed: onNextMonth,
             ),
           ],
@@ -107,7 +122,7 @@ class MonthlyLaporanView extends StatelessWidget {
         const SizedBox(height: 16),
         TopProductsList(title: "TOP PRODUK $dateLabel", products: topProducts),
         const SizedBox(height: 16),
-        
+
         // Riwayat list rangkuman hari singkat
         ...dailySummaries.map((day) {
           return Container(
@@ -134,7 +149,10 @@ class MonthlyLaporanView extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       "Rangkuman harian",
-                      style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -151,26 +169,36 @@ class MonthlyLaporanView extends StatelessWidget {
           );
         }),
         const SizedBox(height: 8),
-        const LaporanActionButtons(showAudit: true),
-        
-        // 💡 Tombol Tutup Buku Dinamis sesuai Syarat Periode
-        if (canTutupBuku) ...[
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: onTutupBuku,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colorScheme.errorContainer,
-              foregroundColor: colorScheme.onErrorContainer,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
+        // const LaporanActionButtons(showAudit: true),
+
+        // 💡 TOMBOL TUTUP BUKU – SELALU MUNCUL, TAPI DISABLED JIKA CAN'T
+        const SizedBox(height: 24),
+        ElevatedButton(
+          onPressed: canTutupBuku ? onTutupBuku : null,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: canTutupBuku
+                ? colorScheme.errorContainer
+                : colorScheme.surfaceContainerHighest,
+            foregroundColor: canTutupBuku
+                ? colorScheme.onErrorContainer
+                : colorScheme.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Text(
-              "Kunci & Tutup Buku $dateLabel",
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            elevation: 0,
+          ),
+          child: Text(
+            "Kunci & Tutup Buku $dateLabel",
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: canTutupBuku
+                  ? colorScheme.onErrorContainer
+                  : colorScheme.onSurfaceVariant,
             ),
           ),
-        ],
+        ),
       ],
     );
   }

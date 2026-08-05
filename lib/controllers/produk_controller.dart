@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/database/database_helper.dart';
-import 'package:kasir_kecil/database/core/database_core.dart';
 import 'package:kasir_kecil/services/local/notification_service.dart';
 
 class ProdukController extends ChangeNotifier {
@@ -26,6 +25,7 @@ class ProdukController extends ChangeNotifier {
   List<Map<String, dynamic>> _lossLogs = [];
   List<Map<String, dynamic>> _correctionLogs = [];
   List<Map<String, dynamic>> _fmcgList = [];
+  List<Map<String, dynamic>> _barcodeAliases = []; // <-- baru
 
   int? _activeAuditId;
   List<Map<String, dynamic>> _activeAuditItems = [];
@@ -55,6 +55,8 @@ class ProdukController extends ChangeNotifier {
   List<Map<String, dynamic>> get correctionLogs =>
       List.unmodifiable(_correctionLogs);
   List<Map<String, dynamic>> get fmcgList => List.unmodifiable(_fmcgList);
+  List<Map<String, dynamic>> get barcodeAliases => // <-- baru
+      List.unmodifiable(_barcodeAliases);
 
   int? get activeAuditId => _activeAuditId;
   List<Map<String, dynamic>> get activeAuditItems =>
@@ -148,18 +150,11 @@ class ProdukController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final db = await DatabaseCore.instance.database;
+    final helper = DatabaseHelperNew.instance;
+    final thresholdStr = await helper.setting.get('low_stock_threshold');
+    _lowStockThreshold = int.tryParse(thresholdStr ?? '5') ?? 5;
 
-    final setting = await db.query(
-      'app_settings',
-      where: 'key = ?',
-      whereArgs: ['low_stock_threshold'],
-    );
-    if (setting.isNotEmpty) {
-      _lowStockThreshold = int.tryParse(setting.first['value'].toString()) ?? 5;
-    }
-
-    _kategoriList = await db.query('categories');
+    _kategoriList = await helper.product.getAllCategories();
     await refreshKatalog();
   }
 
@@ -180,29 +175,23 @@ class ProdukController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final db = await DatabaseCore.instance.database;
-
-    // 1. Data master produk
-    final prodData = await db.rawQuery(
-      '''
-        SELECT p.*, c.name AS category_name
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.id = ?
-      ''',
-      [productId],
+    debugPrint(
+      '📦 [Controller] loadProductDetails() dipanggil untuk productId: $productId',
     );
 
-    if (prodData.isNotEmpty) _selectedProduct = Map.from(prodData.first);
+    final productQ = DatabaseHelperNew.instance.product;
 
-    // 2. Batch aktif (Urut FIFO)
-    final rawBatches = await db.query(
-      'stock_batches',
-      where: 'product_id = ? AND qty_remaining > 0',
-      whereArgs: [productId],
-      orderBy: 'received_at ASC',
-    );
+    final prodData = await productQ.getProductWithCategory(productId);
+    if (prodData != null) {
+      _selectedProduct = Map.from(prodData);
+      debugPrint(
+        '✅ [Controller] Data produk ditemukan: ${_selectedProduct!['name']}',
+      );
+    } else {
+      debugPrint('❌ [Controller] Data produk tidak ditemukan');
+    }
 
+    final rawBatches = await productQ.getActiveBatches(productId);
     double hargaDefaultProduk =
         (_selectedProduct?['sell_price'] as num?)?.toDouble() ?? 0.0;
 
@@ -214,33 +203,20 @@ class ProdukController extends ChangeNotifier {
           overridePrice?.toDouble() ?? hargaDefaultProduk;
       return batchMap;
     }).toList();
-
-    // 3. Catatan produk
-    _productNotes = await db.query(
-      'product_notes',
-      where: 'product_id = ?',
-      whereArgs: [productId],
-      orderBy: 'created_at DESC',
+    debugPrint(
+      '📊 [Controller] Batch aktif dimuat: ${_activeBatches.length} batch',
     );
 
-    // 4. Loss logs
-    _lossLogs = await db.query(
-      'loss_logs',
-      where: 'product_id = ?',
-      whereArgs: [productId],
-      orderBy: 'created_at DESC',
-    );
+    _productNotes = await productQ.getProductNotes(productId);
+    _lossLogs = await productQ.getLossLogs(productId);
+    _correctionLogs = await productQ.getCorrectionLogs(productId);
 
-    // 5. Correction logs
-    _correctionLogs = await db.query(
-      'correction_logs',
-      where: 'product_id = ?',
-      whereArgs: [productId],
-      orderBy: 'created_at DESC',
-    );
+    // Muat barcode aliases
+    await loadBarcodeAliases(productId); // <-- sudah ada
 
     _isLoading = false;
     notifyListeners();
+    debugPrint('🏁 [Controller] loadProductDetails() selesai');
   }
 
   Future<void> loadFmcgDatabase() async {
@@ -254,13 +230,26 @@ class ProdukController extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> getProductRestockData(int productId) async {
+    return await DatabaseHelperNew.instance.product.getProductRestockData(
+      productId,
+    );
+  }
+
+  /// Load detail batch berdasarkan ID, untuk ditampilkan di screen detail batch
+  Future<Map<String, dynamic>?> loadBatchDetail(int batchId) async {
+    _isLoading = true;
+    notifyListeners();
     try {
-      return await DatabaseHelperNew.instance.product.getProductRestockData(
-        productId,
+      final batch = await DatabaseHelperNew.instance.product.getBatchById(
+        batchId,
       );
+      _isLoading = false;
+      notifyListeners();
+      return batch;
     } catch (e) {
-      debugPrint("Gagal mengambil data restock: $e");
-      return null;
+      _isLoading = false;
+      notifyListeners();
+      rethrow;
     }
   }
 
@@ -294,6 +283,7 @@ class ProdukController extends ChangeNotifier {
     _productNotes = [];
     _lossLogs = [];
     _correctionLogs = [];
+    _barcodeAliases = []; // reset
     notifyListeners();
   }
 
@@ -302,62 +292,97 @@ class ProdukController extends ChangeNotifier {
   // =======================================================================
 
   Future<Map<String, dynamic>> checkDuplicateBarcode(String barcode) async {
-    final db = await DatabaseCore.instance.database;
+    final productQ = DatabaseHelperNew.instance.product;
 
-    final fromProducts = await db.query(
-      'products',
-      where: 'barcode = ? AND is_active = 1',
-      whereArgs: [barcode],
-    );
+    // 1. Cek di tabel produk master (tanpa memfilter status aktif/non-aktif)
+    final existingProduct = await productQ.getProductByBarcode(barcode);
+    if (existingProduct != null) {
+      final int isActive = (existingProduct['is_active'] as num? ?? 1).toInt();
 
-    if (fromProducts.isNotEmpty) {
-      final produk = fromProducts.first;
-      if (produk['type'] == 'physical') {
-        return {'status': 'exist_restock', 'product': produk};
+      // JIKA PRODUK NON-AKTIF (SUDAH DIHAPUS/DEAKTIF)
+      if (isActive == 0) {
+        return {'status': 'exist_inactive', 'product': existingProduct};
       }
-      return {'status': 'conflict', 'product': produk};
+
+      // JIKA PRODUK AKTIF
+      if (existingProduct['type'] == 'physical') {
+        return {'status': 'exist_restock', 'product': existingProduct};
+      }
+      return {'status': 'conflict', 'product': existingProduct};
     }
 
-    final fromAliases = await db.rawQuery(
-      '''
-      SELECT p.*, ba.barcode as alias_barcode
-      FROM barcode_aliases ba
-      JOIN products p ON p.id = ba.product_id
-      WHERE ba.barcode = ? AND ba.is_active = 1 AND p.is_active = 1
-    ''',
-      [barcode],
-    );
+    // 2. Cek di tabel alias barcode
+    final aliasProduct = await productQ.getProductByAliasBarcode(barcode);
+    if (aliasProduct != null) {
+      final int isActive = (aliasProduct['is_active'] as num? ?? 1).toInt();
 
-    if (fromAliases.isNotEmpty) {
-      return {'status': 'exist_alias_restock', 'product': fromAliases.first};
+      if (isActive == 0) {
+        return {'status': 'exist_alias_inactive', 'product': aliasProduct};
+      }
+      return {'status': 'exist_alias_restock', 'product': aliasProduct};
     }
 
-    final fromFmcg = await db.query(
-      'fmcg_catalog',
-      where: 'barcode = ?',
-      whereArgs: [barcode],
-    );
-    if (fromFmcg.isNotEmpty) {
-      return {'status': 'new_fmcg_match', 'fmcg': fromFmcg.first};
+    // 3. Cek di katalog FMCG bawaan
+    final fmcg = await productQ.getFmcgProductByBarcode(barcode);
+    if (fmcg != null) {
+      return {'status': 'new_fmcg_match', 'fmcg': fmcg};
     }
 
+    // 4. Barcode baru
     final gs1Hint = _extractGs1Prefix(barcode);
     return {'status': 'new', 'gs1_hint': gs1Hint};
   }
 
+  /// Memuat semua barcode alias untuk suatu produk (dipanggil di loadProductDetails)
+  Future<void> loadBarcodeAliases(int productId) async {
+    debugPrint(
+      '🏷️ [Controller] Memuat barcode aliases untuk productId: $productId',
+    );
+    _barcodeAliases = await DatabaseHelperNew.instance.product
+        .getBarcodeAliases(productId);
+    debugPrint(
+      '✅ [Controller] Barcode aliases termuat: ${_barcodeAliases.length} alias',
+    );
+    notifyListeners();
+  }
+
+  /// Menambah barcode alias baru
   Future<void> tambahBarcodeAlias({
     required int productId,
     required String barcode,
     String? catatan,
   }) async {
-    final db = await DatabaseCore.instance.database;
-    await db.insert('barcode_aliases', {
-      'product_id': productId,
-      'barcode': barcode,
-      'note': catatan,
-      'is_active': 1,
-    });
-    notifyListeners();
+    await DatabaseHelperNew.instance.product.insertBarcodeAlias(
+      productId: productId,
+      barcode: barcode,
+      note: catatan,
+    );
+    // Refresh daftar alias
+    await loadBarcodeAliases(productId);
+  }
+
+  /// Edit barcode alias (barcode dan/atau catatan)
+  Future<void> editBarcodeAlias({
+    required int aliasId,
+    required int productId,
+    String? barcode,
+    String? note,
+  }) async {
+    await DatabaseHelperNew.instance.product.updateBarcodeAlias(
+      aliasId: aliasId,
+      barcode: barcode,
+      note: note,
+    );
+    await loadBarcodeAliases(productId);
+  }
+
+  /// Nonaktifkan (hapus) barcode alias
+  Future<void> hapusBarcodeAlias({
+    required int aliasId,
+    required int productId,
+  }) async {
+    await DatabaseHelperNew.instance.product.deactivateBarcodeAlias(aliasId);
+    await loadBarcodeAliases(productId);
   }
 
   // =======================================================================
@@ -373,35 +398,19 @@ class ProdukController extends ChangeNotifier {
     int? categoryId,
     String unit = 'pcs',
     String? manufacturer,
-    String inventoryMethod = 'fifo', // ← tambah ini
+    String inventoryMethod = 'fifo',
   }) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.transaction((txn) async {
-      int productId = await txn.insert('products', {
-        'name': name,
-        'category_id': categoryId,
-        'type': 'physical',
-        'sell_price': sellPrice,
-        'unit': unit,
-        'barcode': barcode,
-        'is_active': 1,
-        'manufacturer': manufacturer,
-        'inventory_method': inventoryMethod, // ← tambah ini
-      });
-
-      if (initialStock > 0) {
-        await txn.insert('stock_batches', {
-          'product_id': productId,
-          'purchase_price': purchasePrice,
-          'qty_initial': initialStock,
-          'qty_remaining': initialStock,
-          'barcode_at_batch': barcode,
-          'note': 'Stok awal sistem',
-        });
-      }
-    });
-
+    await DatabaseHelperNew.instance.product.insertPhysicalProduct(
+      name: name,
+      sellPrice: sellPrice,
+      purchasePrice: purchasePrice,
+      initialStock: initialStock,
+      barcode: barcode,
+      categoryId: categoryId,
+      unit: unit,
+      manufacturer: manufacturer,
+      inventoryMethod: inventoryMethod,
+    );
     await refreshKatalog();
   }
 
@@ -411,25 +420,12 @@ class ProdukController extends ChangeNotifier {
     int? categoryId,
     String? catatanOpsional,
   }) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.transaction((txn) async {
-      int productId = await txn.insert('products', {
-        'name': name,
-        'category_id': categoryId,
-        'type': 'service',
-        'sell_price': sellPrice,
-        'is_active': 1,
-      });
-
-      if (catatanOpsional != null && catatanOpsional.isNotEmpty) {
-        await txn.insert('product_notes', {
-          'product_id': productId,
-          'note': catatanOpsional,
-        });
-      }
-    });
-
+    await DatabaseHelperNew.instance.product.insertServiceProduct(
+      name: name,
+      sellPrice: sellPrice,
+      categoryId: categoryId,
+      optionalNote: catatanOpsional,
+    );
     await refreshKatalog();
   }
 
@@ -441,51 +437,21 @@ class ProdukController extends ChangeNotifier {
     int? categoryId,
     String inventoryMethod = 'fifo',
   }) async {
-    final db = await DatabaseCore.instance.database;
+    final productQ = DatabaseHelperNew.instance.product;
 
-    final prodLama = await db.query(
-      'products',
-      columns: ['sell_price'],
-      where: 'id = ?',
-      whereArgs: [productId],
+    final result = await productQ.updateProductAndGetAffectedBatches(
+      productId: productId,
+      name: name,
+      sellPriceBaru: sellPriceBaru,
+      barcode: barcode,
+      categoryId: categoryId,
+      inventoryMethod: inventoryMethod,
     );
-    double hargaLama =
-        (prodLama.first['sell_price'] as num?)?.toDouble() ?? 0.0;
-    bool adaPerubahanHarga = hargaLama != sellPriceBaru;
-
-    await db.update(
-      'products',
-      {
-        'name': name,
-        'sell_price': sellPriceBaru,
-        'barcode': barcode,
-        'category_id': categoryId,
-        'inventory_method': inventoryMethod,
-        'updated_at': DateTime.now().toLocal().toString(),
-      },
-      where: 'id = ?',
-      whereArgs: [productId],
-    );
-
-    List<Map<String, dynamic>> batchTerdampak = [];
-    if (adaPerubahanHarga) {
-      batchTerdampak = await db.query(
-        'stock_batches',
-        where: 'product_id = ? AND qty_remaining > 0 AND sell_price IS NULL',
-        whereArgs: [productId],
-        orderBy: 'received_at ASC',
-      );
-    }
 
     await refreshKatalog();
     if (_selectedProduct != null) await loadProductDetails(productId);
 
-    return {
-      'ada_perubahan_harga': adaPerubahanHarga,
-      'harga_lama': hargaLama,
-      'harga_baru': sellPriceBaru,
-      'batch_terdampak': batchTerdampak,
-    };
+    return result;
   }
 
   Future<void> terapkanPilihanHargaLama({
@@ -495,34 +461,17 @@ class ProdukController extends ChangeNotifier {
   }) async {
     if (batchIdsDipertahankan.isEmpty) return;
 
-    final db = await DatabaseCore.instance.database;
-
-    await db.transaction((txn) async {
-      for (final batchId in batchIdsDipertahankan) {
-        await txn.update(
-          'stock_batches',
-          {
-            'sell_price': hargaLama,
-            'updated_at': DateTime.now().toLocal().toString(),
-          },
-          where: 'id = ?',
-          whereArgs: [batchId],
-        );
-      }
-    });
+    await DatabaseHelperNew.instance.product.updateBatchSellPrices(
+      batchIds: batchIdsDipertahankan,
+      price: hargaLama,
+    );
 
     await refreshKatalog();
     if (_selectedProduct != null) await loadProductDetails(productId);
   }
 
   Future<void> hapusProduk(int productId) async {
-    final db = await DatabaseCore.instance.database;
-    await db.update(
-      'products',
-      {'is_active': 0, 'updated_at': DateTime.now().toLocal().toString()},
-      where: 'id = ?',
-      whereArgs: [productId],
-    );
+    await DatabaseHelperNew.instance.product.deactivateProduct(productId);
     await refreshKatalog();
   }
 
@@ -540,60 +489,36 @@ class ProdukController extends ChangeNotifier {
     double? sellPriceOverride,
     String? expiredAt,
   }) async {
-    final db = await DatabaseCore.instance.database;
+    final productQ = DatabaseHelperNew.instance.product;
 
-    final prodData = await db.query(
-      'products',
-      columns: ['sell_price'],
-      where: 'id = ?',
-      whereArgs: [productId],
+    final productInfo = await productQ.getProductSellPrice(productId);
+    final hargaDefault =
+        (productInfo?['sell_price'] as num?)?.toDouble() ?? 0.0;
+
+    // 1. Tangkap newBatchId dari hasil insert
+    final int newBatchId = await productQ.insertBatchRestock(
+      productId: productId,
+      qtyMasuk: qtyMasuk,
+      hargaModal: hargaModal,
+      barcodeFisik: barcodeFisik,
+      catatanFaktur: catatanFaktur,
+      tanggalMasuk: tanggalMasuk,
+      sellPriceOverride: sellPriceOverride,
+      expiredAt: expiredAt,
     );
-    double hargaDefault =
-        (prodData.first['sell_price'] as num?)?.toDouble() ?? 0.0;
-    bool isOverride =
-        sellPriceOverride != null && sellPriceOverride != hargaDefault;
-
-    await db.insert('stock_batches', {
-      'product_id': productId,
-      'purchase_price': hargaModal,
-      'qty_initial': qtyMasuk,
-      'qty_remaining': qtyMasuk,
-      'sell_price': sellPriceOverride,
-      'barcode_at_batch': barcodeFisik,
-      'received_at': tanggalMasuk ?? DateTime.now().toLocal().toString(),
-      'note': catatanFaktur,
-      'expired_at': expiredAt,
-    });
 
     await refreshKatalog();
     await loadProductDetails(productId);
 
+    final isOverride =
+        sellPriceOverride != null && sellPriceOverride != hargaDefault;
+
+    // 2. Masukkan 'batch_id' ke dalam Map yang di-return
     return {
+      'batch_id': newBatchId,
       'is_override': isOverride,
       'harga_default': hargaDefault,
       'harga_batch': sellPriceOverride ?? hargaDefault,
-    };
-  }
-
-  Map<String, dynamic> cekPeringatanHargaOverride({
-    required double hargaDefaultProduk,
-    double? sellPriceOverrideInput,
-  }) {
-    if (sellPriceOverrideInput == null) {
-      return {'perlu_alert': false};
-    }
-
-    bool berbeda = sellPriceOverrideInput != hargaDefaultProduk;
-    return {
-      'perlu_alert': berbeda,
-      'harga_default': hargaDefaultProduk,
-      'harga_baru': sellPriceOverrideInput,
-      'selisih': sellPriceOverrideInput - hargaDefaultProduk,
-      'pesan': berbeda
-          ? 'Harga batch ini (Rp ${sellPriceOverrideInput.toStringAsFixed(0)}) berbeda dari harga default produk (Rp ${hargaDefaultProduk.toStringAsFixed(0)}). '
-                'Harga khusus ini HANYA berlaku selama batch ini masih aktif dipotong FIFO. '
-                'Setelah batch ini habis, harga otomatis kembali ke default.'
-          : '',
     };
   }
 
@@ -610,22 +535,12 @@ class ProdukController extends ChangeNotifier {
       'Jika tidak ikut harga default, hargaLamaManual wajib diisi',
     );
 
-    final db = await DatabaseCore.instance.database;
-
-    final Map<String, dynamic> dataUpdate = {
-      'sell_price': ikutHargaDefault ? null : hargaLamaManual,
-      'updated_at': DateTime.now().toLocal().toString(),
-    };
-
-    if (purchasePriceBaru != null)
-      dataUpdate['purchase_price'] = purchasePriceBaru;
-    if (noteBaru != null) dataUpdate['note'] = noteBaru;
-
-    await db.update(
-      'stock_batches',
-      dataUpdate,
-      where: 'id = ?',
-      whereArgs: [batchId],
+    await DatabaseHelperNew.instance.product.updateBatch(
+      batchId: batchId,
+      ikutHargaDefault: ikutHargaDefault,
+      hargaManual: hargaLamaManual,
+      purchasePrice: purchasePriceBaru,
+      note: noteBaru,
     );
 
     await refreshKatalog();
@@ -639,28 +554,13 @@ class ProdukController extends ChangeNotifier {
     required double qtyAktual,
     required String alasan,
   }) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.transaction((txn) async {
-      await txn.insert('correction_logs', {
-        'batch_id': batchId,
-        'product_id': productId,
-        'qty_before': qtySebelum,
-        'qty_after': qtyAktual,
-        'qty_diff': qtyAktual - qtySebelum,
-        'reason': alasan,
-      });
-
-      await txn.update(
-        'stock_batches',
-        {
-          'qty_remaining': qtyAktual,
-          'updated_at': DateTime.now().toLocal().toString(),
-        },
-        where: 'id = ?',
-        whereArgs: [batchId],
-      );
-    });
+    await DatabaseHelperNew.instance.product.correctBatch(
+      batchId: batchId,
+      productId: productId,
+      qtyBefore: qtySebelum,
+      qtyActual: qtyAktual,
+      reason: alasan,
+    );
 
     await refreshKatalog();
     await loadProductDetails(productId);
@@ -675,30 +575,54 @@ class ProdukController extends ChangeNotifier {
     required String catatan,
     int? auditId,
   }) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.transaction((txn) async {
-      await txn.insert('loss_logs', {
-        'product_id': productId,
-        'batch_id': batchId,
-        'loss_type': tipeKehilangan,
-        'qty_lost': qtyHilang,
-        'modal_per_unit': modalPerUnit,
-        'total_loss': qtyHilang * modalPerUnit,
-        'incident_date': DateTime.now().toLocal().toString(),
-        'note': catatan,
-        'source': auditId != null ? 'audit' : 'manual',
-        'audit_id': auditId,
-      });
-
-      await txn.rawUpdate(
-        'UPDATE stock_batches SET qty_remaining = qty_remaining - ?, updated_at = ? WHERE id = ?',
-        [qtyHilang, DateTime.now().toLocal().toString(), batchId],
-      );
-    });
+    await DatabaseHelperNew.instance.product.recordLoss(
+      productId: productId,
+      batchId: batchId,
+      qtyLost: qtyHilang,
+      modalPerUnit: modalPerUnit,
+      lossType: tipeKehilangan,
+      note: catatan,
+      auditId: auditId,
+    );
 
     await refreshKatalog();
     await loadProductDetails(productId);
+  }
+
+  // Di dalam class Controller Anda (misal: ProductController)
+
+  Future<void> updateDanAktifkanProduk({
+    required int productId,
+    required String name,
+    required int sellPrice,
+    required int purchasePrice,
+    required String unit,
+    required int? categoryId,
+    required String? manufacturer,
+    required String inventoryMethod,
+    required int initialStock,
+  }) async {
+    try {
+      // Memanggil query SQLite
+      await DatabaseHelperNew.instance.product.updateDanAktifkanProduk(
+        productId: productId,
+        name: name,
+        sellPrice: sellPrice,
+        purchasePrice: purchasePrice,
+        unit: unit,
+        categoryId: categoryId,
+        manufacturer: manufacturer,
+        inventoryMethod: inventoryMethod,
+        initialStock: initialStock,
+      );
+
+      // Wajib: Refresh daftar katalog agar produk yang baru aktif langsung muncul di UI
+      await refreshKatalog();
+    } catch (e) {
+      debugPrint('Error pada updateDanAktifkanProduk: $e');
+      // Lempar error agar bisa ditangkap oleh try-catch di UI (ScaffoldMessenger)
+      rethrow;
+    }
   }
 
   // =======================================================================
@@ -709,11 +633,10 @@ class ProdukController extends ChangeNotifier {
     required int productId,
     required String isiCatatan,
   }) async {
-    final db = await DatabaseCore.instance.database;
-    await db.insert('product_notes', {
-      'product_id': productId,
-      'note': isiCatatan,
-    });
+    await DatabaseHelperNew.instance.product.insertProductNote(
+      productId: productId,
+      note: isiCatatan,
+    );
     await loadProductDetails(productId);
   }
 
@@ -722,15 +645,9 @@ class ProdukController extends ChangeNotifier {
     required int productId,
     required String isiBaruCatatan,
   }) async {
-    final db = await DatabaseCore.instance.database;
-    await db.update(
-      'product_notes',
-      {
-        'note': isiBaruCatatan,
-        'updated_at': DateTime.now().toLocal().toString(),
-      },
-      where: 'id = ?',
-      whereArgs: [noteId],
+    await DatabaseHelperNew.instance.product.updateProductNote(
+      noteId: noteId,
+      note: isiBaruCatatan,
     );
     await loadProductDetails(productId);
   }
@@ -739,8 +656,7 @@ class ProdukController extends ChangeNotifier {
     required int noteId,
     required int productId,
   }) async {
-    final db = await DatabaseCore.instance.database;
-    await db.delete('product_notes', where: 'id = ?', whereArgs: [noteId]);
+    await DatabaseHelperNew.instance.product.deleteProductNote(noteId);
     await loadProductDetails(productId);
   }
 
@@ -749,42 +665,14 @@ class ProdukController extends ChangeNotifier {
   // =======================================================================
 
   Future<int> mulaiAuditSesi() async {
-    // Batalkan audit lama kalau ada
+    final auditQ = DatabaseHelperNew.instance.audit;
+
     if (_activeAuditId != null) {
-      await batalkanAudit(_activeAuditId!);
+      await auditQ.cancelAudit(_activeAuditId!);
     }
 
-    final db = await DatabaseCore.instance.database;
-
-    final produkFisik = await db.query(
-      'products',
-      where: 'type = ? AND is_active = 1',
-      whereArgs: ['physical'],
-    );
-
-    _activeAuditId = await db.insert('audit_sessions', {
-      'started_at': DateTime.now().toLocal().toString(),
-      'status': 'in_progress',
-      'total_products': produkFisik.length,
-    });
-
-    for (final produk in produkFisik) {
-      final batchData = await db.rawQuery(
-        'SELECT COALESCE(SUM(qty_remaining), 0) as total FROM stock_batches WHERE product_id = ?',
-        [produk['id']],
-      );
-      int qtySystem = (batchData.first['total'] as num?)?.toInt() ?? 0;
-
-      await db.insert('audit_items', {
-        'audit_id': _activeAuditId,
-        'product_id': produk['id'],
-        'qty_system': qtySystem,
-        'status': 'pending',
-        'resolved': 0,
-      });
-    }
-
-    _activeAuditItems = await loadAuditItems(_activeAuditId!);
+    _activeAuditId = await auditQ.startAuditSession();
+    _activeAuditItems = await auditQ.getAuditItems(_activeAuditId!);
     notifyListeners();
     return _activeAuditId!;
   }
@@ -796,33 +684,16 @@ class ProdukController extends ChangeNotifier {
     required double qtySystem,
     required double qtyPhysical,
   }) async {
-    final db = await DatabaseCore.instance.database;
-    double diff = qtyPhysical - qtySystem;
-
-    await db.update(
-      'audit_items',
-      {
-        'qty_physical': qtyPhysical,
-        'qty_diff': diff,
-        'status': 'checked',
-        'resolved': diff == 0 ? 1 : 0,
-      },
-      where: 'id = ?',
-      whereArgs: [auditItemId],
+    await DatabaseHelperNew.instance.audit.submitAuditItem(
+      auditId: auditId,
+      auditItemId: auditItemId,
+      qtyPhysical: qtyPhysical,
     );
 
-    await db.rawUpdate(
-      '''
-    UPDATE audit_sessions 
-    SET total_checked = total_checked + 1, total_discrepancy = total_discrepancy + ?
-    WHERE id = ?
-    ''',
-      [diff != 0 ? 1 : 0, auditId],
-    );
-
-    // Refresh state
     if (_activeAuditId != null) {
-      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      _activeAuditItems = await DatabaseHelperNew.instance.audit.getAuditItems(
+        _activeAuditId!,
+      );
     }
 
     notifyListeners();
@@ -832,47 +703,22 @@ class ProdukController extends ChangeNotifier {
     required int auditId,
     required int auditItemId,
   }) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.update(
-      'audit_items',
-      {'status': 'skipped', 'resolved': 1},
-      where: 'id = ?',
-      whereArgs: [auditItemId],
+    await DatabaseHelperNew.instance.audit.skipAuditItem(
+      auditId: auditId,
+      auditItemId: auditItemId,
     );
 
-    await db.rawUpdate(
-      'UPDATE audit_sessions SET total_skipped = total_skipped + 1 WHERE id = ?',
-      [auditId],
-    );
-
-    // Refresh state
     if (_activeAuditId != null) {
-      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      _activeAuditItems = await DatabaseHelperNew.instance.audit.getAuditItems(
+        _activeAuditId!,
+      );
     }
 
     notifyListeners();
   }
 
   Future<void> selesaikanAudit(int auditId) async {
-    final db = await DatabaseCore.instance.database;
-
-    final lossData = await db.rawQuery(
-      'SELECT COALESCE(SUM(total_loss), 0) as total FROM loss_logs WHERE audit_id = ?',
-      [auditId],
-    );
-    double totalLoss = (lossData.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    await db.update(
-      'audit_sessions',
-      {
-        'status': 'completed',
-        'finished_at': DateTime.now().toLocal().toString(),
-        'total_loss_value': totalLoss,
-      },
-      where: 'id = ?',
-      whereArgs: [auditId],
-    );
+    await DatabaseHelperNew.instance.audit.completeAudit(auditId);
 
     _activeAuditId = null;
     _activeAuditItems = [];
@@ -882,26 +728,8 @@ class ProdukController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<Map<String, dynamic>>> loadAuditItems(int auditId) async {
-    final db = await DatabaseCore.instance.database;
-    return await db.rawQuery(
-      '''
-      SELECT ai.*, p.name as product_name, p.unit, p.category_id
-      FROM audit_items ai
-      JOIN products p ON p.id = ai.product_id
-      WHERE ai.audit_id = ? ORDER BY ai.id ASC
-    ''',
-      [auditId],
-    );
-  }
-
   Future<List<Map<String, dynamic>>> loadRiwayatAudit() async {
-    final db = await DatabaseCore.instance.database;
-    return await db.query(
-      'audit_sessions',
-      where: "status != 'in_progress'",
-      orderBy: 'started_at DESC',
-    );
+    return await DatabaseHelperNew.instance.audit.getAuditHistory();
   }
 
   Map<String, dynamic> get auditProgress {
@@ -937,49 +765,31 @@ class ProdukController extends ChangeNotifier {
     };
   }
 
-  // Cek apakah ada audit yang sedang berjalan
   Future<bool> cekAuditBerjalan() async {
-    final db = await DatabaseCore.instance.database;
-
-    final result = await db.query(
-      'audit_sessions',
-      where: 'status = ?',
-      whereArgs: ['in_progress'],
-      orderBy: 'started_at DESC',
-      limit: 1,
-    );
-
-    if (result.isNotEmpty) {
-      _activeAuditId = result.first['id'] as int;
-      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+    final session = await DatabaseHelperNew.instance.audit
+        .getActiveAuditSession();
+    if (session != null) {
+      _activeAuditId = session['id'] as int;
+      _activeAuditItems = await DatabaseHelperNew.instance.audit.getAuditItems(
+        _activeAuditId!,
+      );
       notifyListeners();
       return true;
     }
-
     return false;
   }
 
-  // Resume audit yang sedang berjalan
   Future<void> resumeAudit() async {
     if (_activeAuditId != null) {
-      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      _activeAuditItems = await DatabaseHelperNew.instance.audit.getAuditItems(
+        _activeAuditId!,
+      );
       notifyListeners();
     }
   }
 
-  // Batalkan audit
   Future<void> batalkanAudit(int auditId) async {
-    final db = await DatabaseCore.instance.database;
-
-    await db.update(
-      'audit_sessions',
-      {
-        'status': 'cancelled',
-        'finished_at': DateTime.now().toLocal().toString(),
-      },
-      where: 'id = ?',
-      whereArgs: [auditId],
-    );
+    await DatabaseHelperNew.instance.audit.cancelAudit(auditId);
 
     _activeAuditId = null;
     _activeAuditItems = [];
@@ -987,13 +797,6 @@ class ProdukController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resolusi selisih audit — potong/tambah stok sesuai hasil hitung fisik.
-  ///
-  /// Selisih KURANG (qtyDiff < 0): loop batch FIFO, potong sampai terpenuhi,
-  /// insert loss_logs per batch. Alasan wajib diisi.
-  ///
-  /// Selisih LEBIH (qtyDiff > 0): tambah qty_remaining ke batch paling baru,
-  /// insert correction_logs. Alasan opsional.
   Future<void> resolusiSelisihAudit({
     required int auditId,
     required int auditItemId,
@@ -1009,109 +812,23 @@ class ProdukController extends ChangeNotifier {
       );
     }
 
-    final db = await DatabaseCore.instance.database;
-    final now = DateTime.now().toLocal().toString();
-
-    await db.transaction((txn) async {
-      if (qtyDiff < 0) {
-        // ── SELISIH KURANG: potong FIFO ──────────────────────────────
-        int sisaYangHarusDipotong = qtyDiff.abs().toInt();
-
-        final batches = await txn.query(
-          'stock_batches',
-          where: 'product_id = ? AND qty_remaining > 0',
-          whereArgs: [productId],
-          orderBy: 'received_at ASC',
-        );
-
-        for (final batch in batches) {
-          if (sisaYangHarusDipotong <= 0) break;
-
-          final batchId = batch['id'] as int;
-          final qtyRemaining = (batch['qty_remaining'] as num).toInt();
-          final modalPerUnit = (batch['purchase_price'] as num).toInt();
-
-          final int qtyPotong = sisaYangHarusDipotong <= qtyRemaining
-              ? sisaYangHarusDipotong
-              : qtyRemaining;
-
-          await txn.rawUpdate(
-            'UPDATE stock_batches SET qty_remaining = qty_remaining - ?, updated_at = ? WHERE id = ?',
-            [qtyPotong, now, batchId],
-          );
-
-          await txn.insert('loss_logs', {
-            'product_id': productId,
-            'batch_id': batchId,
-            'loss_type': 'audit',
-            'qty_lost': qtyPotong,
-            'modal_per_unit': modalPerUnit,
-            'total_loss': qtyPotong * modalPerUnit,
-            'incident_date': now,
-            'note': alasan,
-            'source': 'audit',
-            'audit_id': auditId,
-          });
-
-          sisaYangHarusDipotong -= qtyPotong;
-        }
-      } else {
-        // ── SELISIH LEBIH: tambah ke batch paling baru ───────────────
-        final int qtyTambah = qtyDiff.toInt();
-
-        final batches = await txn.query(
-          'stock_batches',
-          where: 'product_id = ? AND qty_remaining > 0',
-          whereArgs: [productId],
-          orderBy: 'received_at DESC',
-          limit: 1,
-        );
-
-        if (batches.isEmpty) {
-          await txn.insert('stock_batches', {
-            'product_id': productId,
-            'purchase_price': 0,
-            'qty_initial': qtyTambah,
-            'qty_remaining': qtyTambah,
-            'received_at': now,
-            'note': alasan ?? 'Koreksi audit — stok lebih',
-          });
-        } else {
-          final batchId = batches.first['id'] as int;
-          final qtySebelum = (batches.first['qty_remaining'] as num).toInt();
-
-          await txn.rawUpdate(
-            'UPDATE stock_batches SET qty_remaining = qty_remaining + ?, updated_at = ? WHERE id = ?',
-            [qtyTambah, now, batchId],
-          );
-
-          await txn.insert('correction_logs', {
-            'batch_id': batchId,
-            'product_id': productId,
-            'qty_before': qtySebelum,
-            'qty_after': qtySebelum + qtyTambah,
-            'qty_diff': qtyTambah,
-            'reason': alasan ?? 'Koreksi audit — stok lebih',
-          });
-        }
-      }
-
-      await txn.update(
-        'audit_items',
-        {'resolved': 1},
-        where: 'id = ?',
-        whereArgs: [auditItemId],
-      );
-    });
+    await DatabaseHelperNew.instance.audit.resolveAuditDiscrepancy(
+      auditId: auditId,
+      auditItemId: auditItemId,
+      productId: productId,
+      qtyDiff: qtyDiff,
+      reason: alasan,
+    );
 
     if (_activeAuditId != null) {
-      _activeAuditItems = await loadAuditItems(_activeAuditId!);
+      _activeAuditItems = await DatabaseHelperNew.instance.audit.getAuditItems(
+        _activeAuditId!,
+      );
     }
     await refreshKatalog();
     notifyListeners();
   }
 
-  // Set current audit item (untuk detail view)
   void setCurrentAuditItem(int auditItemId) {
     try {
       _currentAuditItem = _activeAuditItems.firstWhere(
@@ -1124,7 +841,6 @@ class ProdukController extends ChangeNotifier {
     }
   }
 
-  // Clear current audit item
   void clearCurrentAuditItem() {
     _currentAuditItem = null;
     notifyListeners();
@@ -1151,105 +867,130 @@ class ProdukController extends ChangeNotifier {
     return gs1Map[prefix3];
   }
 
-  /// Cek kondisi stok seluruh produk fisik dan kirim notifikasi
-  /// kalau ada yang di bawah threshold atau habis.
-  ///
-  /// Dipanggil otomatis setelah refreshKatalog() — yaitu setiap kali
-  /// ada perubahan stok (transaksi selesai, restock, koreksi batch).
-  ///
-  /// Setting notif (aktif/tidak) dan threshold dibaca langsung dari DB,
-  /// supaya method ini tidak perlu tahu soal AppSettingController —
-  /// controller tidak boleh import controller lain.
   Future<void> _cekDanKirimNotifStok() async {
-    // Baca setting notif dan threshold langsung dari app_settings di DB
-    final db = await DatabaseCore.instance.database;
-    final rows = await db.query(
-      'app_settings',
-      where: "key IN (?, ?, ?)",
-      whereArgs: [
-        'notif_low_stock',
-        'notif_out_of_stock',
-        'low_stock_threshold',
-      ],
-    );
+    final helper = DatabaseHelperNew.instance;
 
-    // Konversi hasil query ke Map supaya mudah diakses by key
-    final Map<String, String> settings = {
-      for (final row in rows) row['key'] as String: row['value'] as String,
-    };
+    final notifLowStockStr = await helper.setting.get('notif_low_stock');
+    final notifOutOfStockStr = await helper.setting.get('notif_out_of_stock');
+    final thresholdStr = await helper.setting.get('low_stock_threshold');
 
-    final bool notifLowStockAktif = (settings['notif_low_stock'] ?? '1') == '1';
-    final bool notifOutOfStockAktif =
-        (settings['notif_out_of_stock'] ?? '1') == '1';
-    final int threshold =
-        int.tryParse(settings['low_stock_threshold'] ?? '5') ?? 5;
+    final notifLowStockAktif = notifLowStockStr != '0';
+    final notifOutOfStockAktif = notifOutOfStockStr != '0';
+    final threshold = int.tryParse(thresholdStr ?? '5') ?? 5;
 
-    // Kalau kedua notif dimatikan, tidak perlu lanjut loop
     if (!notifLowStockAktif && !notifOutOfStockAktif) return;
 
     for (final produk in _katalogProduk) {
-      // Lewati produk jasa — tidak punya stok fisik
       if (produk['type'] == 'service') continue;
 
-      final int stok = (produk['stock_qty'] as num? ?? 0).toInt();
-      final int productId = produk['id'] as int;
-      final String namaProduk = produk['name'] ?? 'Produk';
-      final String satuan = produk['unit'] ?? 'unit';
+      final stok = (produk['stock_qty'] as num? ?? 0).toInt();
+      final productId = produk['id'] as int;
+      final namaProduk = produk['name'] ?? 'Produk';
+      final satuan = produk['unit'] ?? 'unit';
 
       if (stok == 0 && notifOutOfStockAktif) {
-        // Cek dulu supaya tidak dobel kirim di hari yang sama
-        final sudahKirim = await _sudahKirimNotifHariIni(
-          type: NotificationType.outOfStock,
-          refId: productId,
+        final sudahKirim = await helper.notification.isAlreadyLoggedToday(
+          NotificationType.outOfStock.dbValue,
         );
         if (sudahKirim) continue;
 
         await NotificationService.instance.tampilkanNotifikasiSegera(
-          id: productId, // tiap produk max 1 notif out_of_stock
+          id: productId,
           judul: 'Stok Habis ⚠️',
           isi: '$namaProduk sudah habis. Segera lakukan restock.',
           type: NotificationType.outOfStock,
           refId: productId,
         );
-        debugPrint("masukkan data ke ke db");
-        ;
-      } else if (stok > 0 && stok <= threshold && notifLowStockAktif) {
-        final sudahKirim = await _sudahKirimNotifHariIni(
-          type: NotificationType.lowStock,
+        await helper.notification.insertLog(
+          type: NotificationType.outOfStock.dbValue,
+          title: 'Stok Habis',
+          message: '$namaProduk sudah habis.',
           refId: productId,
+        );
+      } else if (stok > 0 && stok <= threshold && notifLowStockAktif) {
+        final sudahKirim = await helper.notification.isAlreadyLoggedToday(
+          NotificationType.lowStock.dbValue,
         );
         if (sudahKirim) continue;
 
         await NotificationService.instance.tampilkanNotifikasiSegera(
-          id:
-              productId +
-              10000, // offset supaya id tidak bentrok dengan out_of_stock
+          id: productId + 10000,
           judul: 'Stok Menipis 📦',
           isi: '$namaProduk tersisa $stok $satuan. Pertimbangkan restock.',
           type: NotificationType.lowStock,
+          refId: productId,
+        );
+        await helper.notification.insertLog(
+          type: NotificationType.lowStock.dbValue,
+          title: 'Stok Menipis',
+          message: '$namaProduk tersisa $stok $satuan.',
           refId: productId,
         );
       }
     }
   }
 
-  /// Cek apakah notifikasi dengan [type] + [refId] sudah dikirim hari ini.
-  /// Mencegah notif dobel kalau refreshKatalog() dipanggil berkali-kali
-  /// dalam satu hari (mis. user transaksi beberapa kali).
-  Future<bool> _sudahKirimNotifHariIni({
-    required NotificationType type,
-    required int refId,
-  }) async {
-    final db = await DatabaseCore.instance.database;
-    final hariIni = DateTime.now().toLocal().toString().substring(0, 10);
+  // =======================================================================
+  // 7a. VALIDASI & EDIT PRODUK DENGAN ALIAS
+  // =======================================================================
 
-    final result = await db.query(
-      'notification_logs',
-      where: "type = ? AND ref_id = ? AND created_at LIKE ?",
-      whereArgs: [type.dbValue, refId, '$hariIni%'],
-      limit: 1,
-    );
-    debugPrint("lagi cek");
-    return result.isNotEmpty;
+  /// Cek apakah ada barcode (utama + alias) yang bentrok dengan produk lain.
+  /// Mengembalikan daftar barcode yang bentrok (pesan error siap tampil).
+  Future<List<String>> cekKonflikBarcode({
+    required int productId,
+    String? barcodeUtama,
+    List<String> aliasBarcodes = const [],
+  }) async {
+    final semua = <String>[];
+    if (barcodeUtama != null && barcodeUtama.trim().isNotEmpty) {
+      semua.add(barcodeUtama.trim());
+    }
+    for (final a in aliasBarcodes) {
+      if (a.trim().isNotEmpty) semua.add(a.trim());
+    }
+    if (semua.isEmpty) return [];
+
+    final conflicts = await DatabaseHelperNew.instance.product
+        .findBarcodeConflicts(barcodes: semua, excludeProductId: productId);
+
+    return conflicts.keys.toList();
+  }
+
+  /// Edit produk sekaligus tambahkan alias barcode.
+  /// Mengembalikan info batch terdampak (sama seperti editProdukDenganDeteksiBatch).
+  /// Edit produk sekaligus tambahkan alias barcode dan hapus alias yang ditandai.
+  /// Mengembalikan info batch terdampak (sama seperti editProdukDenganDeteksiBatch).
+  Future<Map<String, dynamic>> editProdukDenganAlias({
+    required int productId,
+    required String name,
+    required double sellPriceBaru,
+    String? barcode,
+    int? categoryId,
+    String inventoryMethod = 'fifo',
+    List<String> aliasBarcodes = const [],
+    List<int> aliasIdsToDelete = const [], // <-- PARAMETER BARU
+  }) async {
+    // 1. Update produk dan tambah alias baru dalam satu transaksi
+    final result = await DatabaseHelperNew.instance.product
+        .updateProductAndGetAffectedBatchesWithAliases(
+          productId: productId,
+          name: name,
+          sellPriceBaru: sellPriceBaru,
+          barcode: barcode,
+          categoryId: categoryId,
+          inventoryMethod: inventoryMethod,
+          aliasBarcodes: aliasBarcodes,
+        );
+
+    // 2. Hapus alias yang ditandai (soft delete)
+    for (final id in aliasIdsToDelete) {
+      await DatabaseHelperNew.instance.product.deactivateBarcodeAlias(id);
+    }
+
+    // 3. Refresh data
+    await refreshKatalog();
+    if (_selectedProduct != null) await loadProductDetails(productId);
+
+    return result;
   }
 }

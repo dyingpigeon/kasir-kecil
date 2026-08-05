@@ -137,9 +137,98 @@ class _TambahProdukScreenState extends State<TambahProdukScreen> {
         );
         return;
       }
+      // TAMBAHKAN KONDISI INI: Jika barcode ada tapi produknya non-aktif (terhapus)
+      else if (status == 'exist_inactive' || status == 'exist_alias_inactive') {
+        final existingProduct = checkResult['product'];
+        _showReactivateDialog(existingProduct);
+        return;
+      }
     }
 
+    // Jika aman (barcode belum ada sama sekali), lakukan INSERT normal
     _eksekusiSimpan();
+  }
+
+  void _showReactivateDialog(Map<String, dynamic> existingProduct) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Barcode Sudah Terdaftar'),
+        content: Text(
+          'Barcode ini sebelumnya digunakan untuk produk "${existingProduct['name']}" yang sudah dihapus.\n\n'
+          'Apakah Anda ingin mengaktifkan kembali produk tersebut dan memperbarui datanya dengan form saat ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext); // Tutup dialog
+              _eksekusiReaktivasi(existingProduct['id']); // Jalankan update
+            },
+            child: const Text('Aktifkan & Perbarui'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _eksekusiReaktivasi(int existingProductId) async {
+    try {
+      final sellPrice =
+          int.tryParse(
+            _hargaJualController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+          ) ??
+          0;
+      final purchasePrice =
+          int.tryParse(
+            _hargaModalController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+          ) ??
+          0;
+      // Note: Jika butuh stok awal, Anda mungkin perlu memanggil fungsi tambah batch stok terpisah
+      final initialStock =
+          int.tryParse(
+            _jumlahStokController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+          ) ??
+          0;
+
+      // Panggil method di controller untuk menimpa data lama dan mengaktifkannya
+      await _controller.updateDanAktifkanProduk(
+        productId: existingProductId,
+        name: _namaController.text.trim(),
+        sellPrice: sellPrice,
+        purchasePrice: purchasePrice,
+        unit: _selectedSatuan,
+        categoryId: _selectedCategoryId,
+        manufacturer: _selectedFmcgProduct?['manufacturer'],
+        inventoryMethod: _inventoryMethod,
+        initialStock:
+            initialStock, // Tangani stok awal ini di controller jika diperlukan
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              '✅ Produk lama berhasil diaktifkan & diperbarui',
+            ),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+          ),
+        );
+        Navigator.pop(context); // Kembali ke halaman sebelumnya
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Gagal mengaktifkan produk: $e'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
   }
 
   void _eksekusiSimpan() async {

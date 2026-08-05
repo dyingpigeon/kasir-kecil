@@ -23,7 +23,7 @@ class _MainNavigationState extends State<MainNavigation> {
     const ProdukListScreen(key: PageStorageKey('produk_tab')),
     LaporanScreen(
       key: const PageStorageKey('laporan_tab'),
-      isActive: _selectedIndex == 2,
+      // isActive: _selectedIndex == 2,
     ),
     const SettingScreen(key: PageStorageKey('setting_tab')),
   ];

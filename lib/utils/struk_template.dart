@@ -9,21 +9,23 @@ class StrukTemplate {
 
     // --- HELPER FONT ---
     // font-family="monospace" memastikan spasi karakter presisi
+    // Ditambahkan stroke dan stroke-width agar garis cetak pada thermal printer jauh lebih tebal
     const String fontNormal =
-        'font-size="16" font-family="monospace" fill="black"';
+        'font-size="20" font-family="monospace" font-weight="bold" fill="black" stroke="black" stroke-width="0.8"';
+
     const String fontBold =
-        'font-size="20" font-family="monospace" font-weight="bold" fill="black"';
+        'font-size="24" font-family="monospace" font-weight="900" fill="black" stroke="black" stroke-width="1.5"';
 
     // 1. HEADER TOKO
     y += 30;
     elemenSvg +=
-        '<text x="192" y="$y" text-anchor="middle" $fontBold>KASIR KECIL STORE</text>\n';
+        '<text x="192" y="$y" text-anchor="middle" $fontBold>Padaherang Copy Center</text>\n';
     y += 24;
     elemenSvg +=
-        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Jl. Merdeka No. 45 Pontianak</text>\n';
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Jl. Sepakat Komplek Padaherang</text>\n';
     y += 20;
     elemenSvg +=
-        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Telp: 0812-3456-7890</text>\n';
+        '<text x="192" y="$y" text-anchor="middle" $fontNormal>Telp: 085888888888</text>\n';
 
     // Garis pembatas
     y += 24;

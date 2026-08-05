@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
+import 'package:kasir_kecil/controllers/foto_nota_controller.dart';
+
+import 'dart:io';
+import 'package:kasir_kecil/utils/image_picker_util.dart';
 
 class TambahBatchScreen extends StatefulWidget {
   final int productId;
@@ -9,6 +13,7 @@ class TambahBatchScreen extends StatefulWidget {
   final int activeBatches;
   final dynamic lastModalPrice;
   final double defaultSellPrice;
+  final String inventoryMethod; // 'fifo' atau 'fefo'
 
   const TambahBatchScreen({
     super.key,
@@ -18,6 +23,7 @@ class TambahBatchScreen extends StatefulWidget {
     required this.activeBatches,
     required this.lastModalPrice,
     this.defaultSellPrice = 0.0,
+    this.inventoryMethod = 'fifo',
   });
 
   @override
@@ -26,6 +32,7 @@ class TambahBatchScreen extends StatefulWidget {
 
 class _TambahBatchScreenState extends State<TambahBatchScreen> {
   late final ProdukController _controller;
+  late final FotoNotaController _fotoNotaController;
 
   final TextEditingController _jumlahController = TextEditingController();
   final TextEditingController _modalController = TextEditingController();
@@ -33,23 +40,39 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   final TextEditingController _catatanController = TextEditingController();
   final TextEditingController _sellPriceOverrideController =
       TextEditingController();
+  final TextEditingController _expiredAtController = TextEditingController();
 
   bool _aktifkanSellPriceOverride = false;
+  bool _aktifkanExpiredAt = false;
+  bool _isFefoProduct = false;
   int _totalStockPreview = 0;
   bool _isLoading = false;
-
-  final TextEditingController _expiredAtController = TextEditingController();
-  bool _aktifkanExpiredAt = false;
+  File? _fotoNota;
 
   @override
   void initState() {
     super.initState();
     _controller = context.read<ProdukController>();
     _totalStockPreview = widget.currentStock;
+
+    _fotoNotaController = FotoNotaController();
+
+    // 1. Inisialisasi Tanggal Masuk ke Hari Ini (Format ISO YYYY-MM-DD untuk DB)
     final now = DateTime.now();
     final formattedNow =
         "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
     _tanggalController = TextEditingController(text: formattedNow);
+
+    final product = _controller.selectedProduct;
+    _isFefoProduct =
+        (product?['inventory_method']?.toString().toLowerCase() == 'fefo') ??
+        false;
+
+    // 2. Kunci fitur jika produk bertipe FEFO
+    _isFefoProduct = widget.inventoryMethod.toLowerCase() == 'fefo';
+    if (_isFefoProduct) {
+      _aktifkanExpiredAt = true;
+    }
   }
 
   @override
@@ -60,6 +83,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     _catatanController.dispose();
     _sellPriceOverrideController.dispose();
     _expiredAtController.dispose();
+    _fotoNotaController.dispose();
     super.dispose();
   }
 
@@ -71,6 +95,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   }
 
   Future<void> _simpanBatch() async {
+    // Validasi Field Utama
     if (_jumlahController.text.trim().isEmpty ||
         _modalController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -100,6 +125,22 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
       return;
     }
 
+    // Validasi Khusus Expired Date
+    if (_aktifkanExpiredAt && _expiredAtController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isFefoProduct
+                ? "Produk bertipe FEFO wajib menyertakan tanggal expired!"
+                : "Tanggal expired wajib dipilih jika fitur expired diaktifkan!",
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
+
+    // Parsing Sell Price Override
     double? sellPriceOverride;
     if (_aktifkanSellPriceOverride &&
         _sellPriceOverrideController.text.trim().isNotEmpty) {
@@ -115,20 +156,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
 
     setState(() => _isLoading = true);
 
-    if (_aktifkanExpiredAt && _expiredAtController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            "Tanggal expired wajib dipilih jika fitur expired diaktifkan!",
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-      return;
-    }
-
     try {
-      await _controller.tambahBatchRestock(
+      // 1. Simpan Batch (Dapatkan ID yang baru dibuat)
+      final response = await _controller.tambahBatchRestock(
         productId: widget.productId,
         qtyMasuk: qtyMasuk,
         hargaModal: hargaModal,
@@ -139,9 +169,20 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
         sellPriceOverride: sellPriceOverride,
         expiredAt: _aktifkanExpiredAt && _expiredAtController.text.isNotEmpty
             ? _expiredAtController.text.trim()
-            : null, // ← null kalau tidak diaktifkan
+            : null,
       );
 
+      final int newBatchId = response['batch_id'] as int;
+
+      // Simpan Foto Nota jika ada
+      if (_fotoNota != null) {
+        await _fotoNotaController.simpanFotoNota(
+          batchId: newBatchId,
+          foto: _fotoNota!,
+        );
+      }
+
+      // 3. Sukses
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -171,7 +212,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Format harga default
     final String defaultSellPriceStr = widget.defaultSellPrice > 0
         ? "Rp ${widget.defaultSellPrice.toStringAsFixed(0)}"
         : "Belum diset";
@@ -354,13 +394,11 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // TANGGAL MASUK
-                        // TANGGAL MASUK (dengan Date Picker)
+                        // TANGGAL MASUK (With DatePicker)
                         _buildLabel("Tanggal Masuk", colorScheme: colorScheme),
                         const SizedBox(height: 4),
                         GestureDetector(
                           onTap: () async {
-                            // Ambil tanggal dari controller jika sudah terisi, atau default ke hari ini
                             DateTime initialDate = DateTime.now();
                             if (_tanggalController.text.isNotEmpty) {
                               initialDate =
@@ -371,16 +409,12 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                             final picked = await showDatePicker(
                               context: context,
                               initialDate: initialDate,
-                              firstDate: DateTime(
-                                2000,
-                              ), // Bisa pilih faktur tanggal lampau
-                              lastDate:
-                                  DateTime.now(), // Maksimal hari ini (tanggal masuk stok)
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime.now(),
                             );
 
                             if (picked != null) {
                               setState(() {
-                                // Format YYYY-MM-DD untuk SQLite
                                 _tanggalController.text =
                                     "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                               });
@@ -396,13 +430,16 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // EXPIRED DATE (kondisional — hanya tampil kalau diaktifkan)
+                        // TOGGLE EXPIRED DATE
                         InkWell(
-                          onTap: () => setState(() {
-                            _aktifkanExpiredAt = !_aktifkanExpiredAt;
-                            if (!_aktifkanExpiredAt)
-                              _expiredAtController.clear();
-                          }),
+                          onTap: _isFefoProduct
+                              ? null // Kunci jika FEFO
+                              : () => setState(() {
+                                  _aktifkanExpiredAt = !_aktifkanExpiredAt;
+                                  if (!_aktifkanExpiredAt) {
+                                    _expiredAtController.clear();
+                                  }
+                                }),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -433,7 +470,9 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    "Produk ini punya tanggal expired",
+                                    _isFefoProduct
+                                        ? "Wajib Expired (Produk FEFO)"
+                                        : "Produk ini punya tanggal expired",
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w500,
@@ -445,10 +484,14 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 ),
                                 Switch(
                                   value: _aktifkanExpiredAt,
-                                  onChanged: (val) => setState(() {
-                                    _aktifkanExpiredAt = val;
-                                    if (!val) _expiredAtController.clear();
-                                  }),
+                                  onChanged: _isFefoProduct
+                                      ? null // Kunci Switch jika FEFO
+                                      : (val) => setState(() {
+                                          _aktifkanExpiredAt = val;
+                                          if (!val) {
+                                            _expiredAtController.clear();
+                                          }
+                                        }),
                                   activeColor: colorScheme.error,
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
@@ -458,6 +501,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                           ),
                         ),
 
+                        // INPUT EXPIRED DATE (Kondisional)
                         AnimatedCrossFade(
                           duration: const Duration(milliseconds: 220),
                           crossFadeState: _aktifkanExpiredAt
@@ -487,7 +531,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                     );
                                     if (picked != null) {
                                       setState(() {
-                                        // Format YYYY-MM-DD untuk disimpan ke DB
                                         _expiredAtController.text =
                                             "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                                       });
@@ -506,8 +549,12 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 16),
+
+                        _buildFotoNotaPicker(colorScheme),
 
                         // CATATAN / NO. FAKTUR
+                        const SizedBox(height: 16),
                         _buildLabel(
                           "Catatan / No. Faktur",
                           subtitle: "(opsional)",
@@ -539,7 +586,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Toggle Row
                         InkWell(
                           onTap: () => setState(() {
                             _aktifkanSellPriceOverride =
@@ -608,8 +654,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                             ),
                           ),
                         ),
-
-                        // Konten yang muncul saat diaktifkan
                         AnimatedCrossFade(
                           duration: const Duration(milliseconds: 220),
                           crossFadeState: _aktifkanSellPriceOverride
@@ -623,8 +667,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                 height: 1,
                                 color: colorScheme.outline.withOpacity(0.2),
                               ),
-
-                              // Penjelasan kontekstual
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   16,
@@ -681,8 +723,6 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                                   ),
                                 ),
                               ),
-
-                              // Input field harga jual override
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   16,
@@ -759,8 +799,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── INFO FIFO ───────────────────────────────────────────
-                  // ── INFO FIFO/FEFO ──
+                  // ── INFO FIFO/FEFO ──────────────────────────────────────
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -868,7 +907,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     );
   }
 
-  // Widget preview perbandingan harga
+  // Helper Widget Preview Perbandingan Harga
   Widget _buildHargaPreview(ColorScheme colorScheme) {
     final String inputTeks = _sellPriceOverrideController.text;
     final String cleanInput = inputTeks.replaceAll(RegExp(r'[^0-9]'), '');
@@ -947,6 +986,98 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildFotoNotaPicker(ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(
+          "Foto Nota/Faktur",
+          subtitle: "(opsional)",
+          colorScheme: colorScheme,
+        ),
+        const SizedBox(height: 8),
+
+        _fotoNota == null
+            ? InkWell(
+                // KONDISI 1: KOSONG (Hanya Ikon)
+                onTap: () async {
+                  final file = await ImagePickerUtil.pickImageFromGallery();
+                  if (file != null) {
+                    setState(() => _fotoNota = file);
+                  }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 100,
+                  width: 100, // Box berbentuk kotak kecil yang rapi
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.outline.withOpacity(0.3),
+                      style: BorderStyle.solid,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 32,
+                      color: colorScheme.onSurfaceVariant.withOpacity(0.7),
+                    ),
+                  ),
+                ),
+              )
+            : Stack(
+                // KONDISI 2: TERISI (Thumbnail + Tombol Hapus)
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    height: 100,
+                    width: 100,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outline.withOpacity(0.2),
+                      ),
+                      image: DecorationImage(
+                        image: FileImage(_fotoNota!),
+                        fit: BoxFit.cover, // Gambar dipotong menyesuaikan kotak
+                      ),
+                    ),
+                  ),
+                  // Tombol "X" untuk hapus pilihan gambar
+                  Positioned(
+                    top: -8,
+                    right: -8,
+                    child: GestureDetector(
+                      onTap: () => setState(() => _fotoNota = null),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: colorScheme.error,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.close,
+                          size: 14,
+                          color: colorScheme.onError,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ],
     );
   }

@@ -38,7 +38,7 @@ class AutoBackupService {
     if (cloudEnabled && cloudController.isLoggedIn) {
       final dbFile = await _backupService.getActiveDatabaseFile();
       if (dbFile != null) {
-        final sukses = await cloudController.backupDatabase(dbFile);
+        final sukses = await cloudController.backupDatabase();
         // Log sudah dicatat di dalam backupDatabase via CloudSyncController
         print(
           sukses

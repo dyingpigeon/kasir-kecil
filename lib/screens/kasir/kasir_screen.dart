@@ -550,6 +550,11 @@ class _KasirScreenState extends State<KasirScreen> {
                     ? 999
                     : (item['stock_qty'] ?? 0).toInt();
 
+                // 💡 PERBAIKAN: Hitung sisa stok aktual yang belum dimasukkan ke keranjang
+                final int sisaStokTersedia = isJasa
+                    ? 999
+                    : (calculatedStock - currentCartQty);
+
                 // Aturan mengabu-abu: Stok 0 di gudang DAN tidak sedang nangkring di isi keranjang belanja saat ini
                 final bool isStokHabis =
                     calculatedStock <= 0 && currentCartQty == 0;
@@ -583,12 +588,16 @@ class _KasirScreenState extends State<KasirScreen> {
                                 : colorScheme.onSurfaceVariant),
                       cartQty: currentCartQty,
 
-                      // LOGIKA SELEKSI INTERAKSI: TOMBOL TAMBAH (+)
-                      onAddTap: calculatedStock <= 0
+                      // LOGIKA SELEKSI INTERAKSI: TOMBOL TAMBAH / KLIK CARD (+)
+                      onAddTap: sisaStokTersedia <= 0
                           ? () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("Stok produk telah habis!"),
+                                SnackBar(
+                                  content: Text(
+                                    isJasa
+                                        ? "Layanan jasa tidak dapat ditambah lagi."
+                                        : "Stok produk sudah dimasukkan semua ke keranjang ($calculatedStock$unitStr)!",
+                                  ),
                                 ),
                               );
                             }
@@ -618,7 +627,7 @@ class _KasirScreenState extends State<KasirScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                "Stok maksimal hanya tersedia $calculatedStock $unitStr.",
+                                "Stok maksimal hanya tersedia $calculatedStock$unitStr.",
                               ),
                             ),
                           );

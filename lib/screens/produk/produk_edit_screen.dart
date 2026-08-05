@@ -23,10 +23,17 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   final Set<int> _batchDipilih = {};
   String _selectedSatuan = 'pcs';
   String _inventoryMethod = 'fifo';
+  String _initialInventoryMethod = 'fifo';
 
   final List<String> _listSatuan = ['pcs', 'pack', 'renceng', 'botol'];
 
   bool _isFmcg = false;
+
+  // ===== ALIAS BARCODE =====
+
+  final List<TextEditingController> _aliasControllers = [];
+  final List<int?> _aliasIds = []; // ID alias dari DB, null = baru
+  final Set<int> _aliasIdsToDelete = {}; // ID alias yang akan dihapus
 
   List<String> get _listKategori {
     return _controller.kategoriList
@@ -36,7 +43,6 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
 
   int? _cariCategoryId(String? namaKategori) {
     if (namaKategori == null || namaKategori.isEmpty) return null;
-
     try {
       final kategoriDitemukan = _controller.kategoriList.firstWhere(
         (element) =>
@@ -74,9 +80,17 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   //     _hargaJualController.text =
   //         (product['sell_price'] as num?)?.toString() ?? '0';
   //     _barcodeController.text = product['barcode'] ?? '';
-  //     _selectedKategori = product['category_name'] ?? _selectedKategori;
-  //     _selectedSatuan = product['unit'] ?? _selectedSatuan;
+
+  //     _selectedKategori = product['category_name'];
+
+  //     String unitDariDb = product['unit'] ?? 'pcs';
+  //     if (!_listSatuan.contains(unitDariDb)) {
+  //       _listSatuan.add(unitDariDb);
+  //     }
+  //     _selectedSatuan = unitDariDb;
+
   //     _inventoryMethod = product['inventory_method'] as String? ?? 'fifo';
+  //     _initialInventoryMethod = _inventoryMethod;
   //     _isFmcg = product['source_data'] == 'fmcg';
   //   });
   // }
@@ -84,16 +98,16 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
   void _isiFormDariController() {
     final product = _controller.selectedProduct;
     if (product == null) return;
+
     setState(() {
+      // --- isi field lainnya (nama, harga, barcode, kategori, satuan, dll) ---
       _namaController.text = product['name'] ?? '';
       _hargaJualController.text =
           (product['sell_price'] as num?)?.toString() ?? '0';
       _barcodeController.text = product['barcode'] ?? '';
 
-      // Ambil langsung dari hasil JOIN db
       _selectedKategori = product['category_name'];
 
-      // Satuan dinamis agar tidak crash
       String unitDariDb = product['unit'] ?? 'pcs';
       if (!_listSatuan.contains(unitDariDb)) {
         _listSatuan.add(unitDariDb);
@@ -101,7 +115,27 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
       _selectedSatuan = unitDariDb;
 
       _inventoryMethod = product['inventory_method'] as String? ?? 'fifo';
+      _initialInventoryMethod = _inventoryMethod;
       _isFmcg = product['source_data'] == 'fmcg';
+
+      // --- BERSIHKAN ALIAS LAMA ---
+      _aliasIdsToDelete.clear();
+      for (var c in _aliasControllers) {
+        c.dispose();
+      }
+      _aliasControllers.clear();
+      _aliasIds.clear();
+
+      // --- MUAT ALIAS DARI CONTROLLER ---
+      final aliases =
+          _controller.barcodeAliases; // sudah dimuat di loadProductDetails
+      for (var alias in aliases) {
+        final id = alias['id'] as int;
+        final barcode = alias['barcode'] as String? ?? '';
+        final controller = TextEditingController(text: barcode);
+        _aliasControllers.add(controller);
+        _aliasIds.add(id);
+      }
     });
   }
 
@@ -110,7 +144,29 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
     _namaController.dispose();
     _hargaJualController.dispose();
     _barcodeController.dispose();
+    for (final c in _aliasControllers) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  void _tambahAliasField() {
+    setState(() {
+      _aliasControllers.add(TextEditingController());
+      _aliasIds.add(null);
+    });
+  }
+
+  void _hapusAliasField(int index) {
+    setState(() {
+      final id = _aliasIds[index];
+      if (id != null) {
+        _aliasIdsToDelete.add(id);
+      }
+      _aliasControllers[index].dispose();
+      _aliasControllers.removeAt(index);
+      _aliasIds.removeAt(index);
+    });
   }
 
   @override
@@ -210,136 +266,11 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // ── TOGGLE FIFO/FEFO (tampil untuk semua produk) ──
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: colorScheme.outline.withOpacity(0.2),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel(
-                          "Metode Inventori",
-                          isRequired: true,
-                          colorScheme: colorScheme,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _inventoryMethod = 'fifo'),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _inventoryMethod == 'fifo'
-                                        ? colorScheme.primaryContainer
-                                        : colorScheme.surfaceContainerHighest
-                                              .withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: _inventoryMethod == 'fifo'
-                                          ? colorScheme.primary
-                                          : colorScheme.outline.withOpacity(
-                                              0.2,
-                                            ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        'FIFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          color: _inventoryMethod == 'fifo'
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Masuk pertama,\nkeluar pertama',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: _inventoryMethod == 'fifo'
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _inventoryMethod = 'fefo'),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _inventoryMethod == 'fefo'
-                                        ? colorScheme.primaryContainer
-                                        : colorScheme.surfaceContainerHighest
-                                              .withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: _inventoryMethod == 'fefo'
-                                          ? colorScheme.primary
-                                          : colorScheme.outline.withOpacity(
-                                              0.2,
-                                            ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        'FEFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          color: _inventoryMethod == 'fefo'
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Expired duluan,\nkeluar pertama',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: _inventoryMethod == 'fefo'
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                  // ── TOGGLE FIFO/FEFO ──
+                  _buildMetodeInventori(colorScheme),
                   const SizedBox(height: 16),
 
-                  // ── CONTAINER UTAMA FORM ──
+                  // ── FORM UTAMA ──
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -355,7 +286,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                         _buildSectionTitle("INFORMASI DASAR", colorScheme),
                         const SizedBox(height: 16),
 
-                        // FIELD: NAMA PRODUK
+                        // NAMA PRODUK
                         _buildLabel(
                           "Nama Produk",
                           isRequired: true,
@@ -389,7 +320,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // FIELD: KATEGORI
+                        // KATEGORI
                         _buildLabel(
                           "Kategori",
                           isRequired: true,
@@ -411,170 +342,208 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                             size: 20,
                           ),
                           decoration: _inputDecoration(
-                            _listKategori.isEmpty
-                                ? "Memuat kategori..."
-                                : "Pilih kategori",
+                            "Pilih kategori",
                             colorScheme,
                           ),
                           items: _listKategori.isEmpty
                               ? [
                                   DropdownMenuItem<String>(
                                     value: null,
-                                    child: Text(
-                                      "Memuat...",
-                                      style: TextStyle(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
+                                    child: Text("Memuat..."),
                                   ),
                                 ]
-                              : _listKategori.map((String value) {
-                                  return DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value),
-                                  );
-                                }).toList(),
-                          onChanged: _listKategori.isEmpty
-                              ? null
-                              : (newValue) {
-                                  setState(() => _selectedKategori = newValue!);
-                                },
-                          validator: (val) =>
-                              val == null ? 'Kategori wajib dipilih' : null,
+                              : _listKategori
+                                    .map(
+                                      (v) => DropdownMenuItem<String>(
+                                        value: v,
+                                        child: Text(v),
+                                      ),
+                                    )
+                                    .toList(),
+                          onChanged: (v) =>
+                              setState(() => _selectedKategori = v!),
+                          validator: (v) =>
+                              v == null ? 'Kategori wajib dipilih' : null,
                         ),
                         const SizedBox(height: 16),
 
-                        // FIELD: HARGA JUAL
+                        // HARGA JUAL & SATUAN SEBARIS
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildLabel(
+                                    "Harga Jual",
+                                    isRequired: true,
+                                    colorScheme: colorScheme,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  TextFormField(
+                                    controller: _hargaJualController,
+                                    keyboardType: TextInputType.number,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontSize: 14,
+                                    ),
+                                    decoration: _inputDecoration(
+                                      "Rp 0",
+                                      colorScheme,
+                                    ),
+                                    validator: (v) => v == null || v.isEmpty
+                                        ? 'Wajib diisi'
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildLabel(
+                                    "Satuan",
+                                    isRequired: true,
+                                    colorScheme: colorScheme,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  DropdownButtonFormField<String>(
+                                    value: _selectedSatuan,
+                                    dropdownColor: colorScheme.surface,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontSize: 14,
+                                    ),
+                                    icon: Icon(
+                                      Icons.keyboard_arrow_down,
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 20,
+                                    ),
+                                    decoration: _inputDecoration(
+                                      "",
+                                      colorScheme,
+                                    ),
+                                    items: _listSatuan
+                                        .map(
+                                          (v) => DropdownMenuItem<String>(
+                                            value: v,
+                                            child: Text(v),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) =>
+                                        setState(() => _selectedSatuan = v!),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // BARCODE + TOMBOL +
                         _buildLabel(
-                          "Harga Jual",
-                          isRequired: true,
+                          "Barcode",
+                          subtitle: "(opsional)",
                           colorScheme: colorScheme,
                         ),
                         const SizedBox(height: 4),
-                        TextFormField(
-                          controller: _hargaJualController,
-                          keyboardType: TextInputType.number,
-                          style: TextStyle(
-                            color: colorScheme.onSurface,
-                            fontSize: 14,
-                          ),
-                          decoration: _inputDecoration("Rp 0", colorScheme),
-                          validator: (val) =>
-                              val == null || val.isEmpty ? 'Wajib diisi' : null,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _barcodeController,
+                                readOnly: _isFmcg,
+                                style: TextStyle(
+                                  color: _isFmcg
+                                      ? colorScheme.onSurfaceVariant
+                                      : colorScheme.onSurface,
+                                  fontSize: 14,
+                                ),
+                                decoration: _inputDecoration(
+                                  _isFmcg
+                                      ? "Terkunci — dari database FMCG"
+                                      : "Scan atau isi manual",
+                                  colorScheme,
+                                  isLocked: _isFmcg,
+                                  suffixIcon: _isFmcg
+                                      ? Icon(
+                                          Icons.lock,
+                                          color: colorScheme.onSurfaceVariant,
+                                          size: 16,
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton.filled(
+                              onPressed: _tambahAliasField,
+                              icon: const Icon(Icons.add, size: 20),
+                              style: IconButton.styleFrom(
+                                backgroundColor: colorScheme.primaryContainer,
+                                foregroundColor: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 16),
-
-                        // BARISAN SATUAN & BARCODE (NON-FMCG)
-                        if (!_isFmcg) ...[
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildLabel(
-                                      "Satuan",
-                                      isRequired: true,
-                                      colorScheme: colorScheme,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    DropdownButtonFormField<String>(
-                                      value: _selectedSatuan,
-                                      dropdownColor: colorScheme.surface,
+                        // FIELD ALIAS
+                        if (_aliasControllers.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          ..._aliasControllers.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final controller = entry.value;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: controller,
                                       style: TextStyle(
                                         color: colorScheme.onSurface,
                                         fontSize: 14,
                                       ),
-                                      icon: Icon(
-                                        Icons.keyboard_arrow_down,
-                                        color: colorScheme.onSurfaceVariant,
-                                        size: 20,
-                                      ),
-                                      decoration: _inputDecoration(
-                                        "",
-                                        colorScheme,
-                                      ),
-                                      items: _listSatuan.map((String value) {
-                                        return DropdownMenuItem<String>(
-                                          value: value,
-                                          child: Text(value),
-                                        );
-                                      }).toList(),
-                                      onChanged: (newValue) {
-                                        setState(
-                                          () => _selectedSatuan = newValue!,
-                                        );
-                                      },
+                                      decoration:
+                                          _inputDecoration(
+                                            "Barcode alias",
+                                            colorScheme,
+                                          ).copyWith(
+                                            prefixIcon: Icon(
+                                              Icons.qr_code_2,
+                                              size: 18,
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildLabel(
-                                      "Barcode",
-                                      subtitle: "(opsional)",
-                                      colorScheme: colorScheme,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    onPressed: () => _hapusAliasField(index),
+                                    icon: Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: colorScheme.error,
                                     ),
-                                    const SizedBox(height: 4),
-                                    TextFormField(
-                                      controller: _barcodeController,
-                                      style: TextStyle(
-                                        color: colorScheme.onSurface,
-                                        fontSize: 14,
-                                      ),
-                                      decoration: _inputDecoration(
-                                        "Scan atau isi manual",
-                                        colorScheme,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                    tooltip: 'Hapus alias',
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ],
-
-                        // FIELD BARCODE (FMCG - Full width, locked)
-                        if (_isFmcg) ...[
-                          const SizedBox(height: 16),
-                          _buildLabel(
-                            "Barcode",
-                            subtitle: "(opsional)",
-                            colorScheme: colorScheme,
-                          ),
-                          const SizedBox(height: 4),
-                          TextFormField(
-                            controller: _barcodeController,
-                            readOnly: true,
-                            style: TextStyle(
-                              color: colorScheme.onSurfaceVariant,
-                              fontSize: 14,
-                            ),
-                            decoration: _inputDecoration(
-                              "Terkunci — dari database FMCG",
-                              colorScheme,
-                              isLocked: true,
-                              suffixIcon: Icon(
-                                Icons.lock,
-                                color: colorScheme.onSurfaceVariant,
-                                size: 16,
-                              ),
-                            ),
-                          ),
+                            );
+                          }),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
 
-                  // ── TOMBOL SIMPAN ──
+                  // TOMBOL SIMPAN
                   ElevatedButton(
                     onPressed: _simpanPerubahan,
                     style: ElevatedButton.styleFrom(
@@ -596,7 +565,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // ── TOMBOL HAPUS ──
+                  // TOMBOL HAPUS
                   OutlinedButton(
                     onPressed: _hapusProduk,
                     style: OutlinedButton.styleFrom(
@@ -628,10 +597,151 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
     );
   }
 
-  // =======================================================================
-  // WIDGET BUILDER HELPERS
-  // =======================================================================
+  // ==================== METODE INVENTORI WIDGET ====================
+  Widget _buildMetodeInventori(ColorScheme colorScheme) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildLabel(
+            "Metode Inventori",
+            isRequired: true,
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildInventoriOption(
+                  'FIFO',
+                  'Masuk pertama,\nkeluar pertama',
+                  _inventoryMethod == 'fifo',
+                  () => setState(() => _inventoryMethod = 'fifo'),
+                  colorScheme,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildInventoriOption(
+                  'FEFO',
+                  'Expired duluan,\nkeluar pertama',
+                  _inventoryMethod == 'fefo',
+                  () => setState(() => _inventoryMethod = 'fefo'),
+                  colorScheme,
+                ),
+              ),
+            ],
+          ),
+          if (_inventoryMethod == 'fefo') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colorScheme.tertiaryContainer.withOpacity(0.25),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: colorScheme.tertiary.withOpacity(0.4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 16,
+                        color: colorScheme.tertiary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        "Pemberitahuan Metode FEFO",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.tertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "• Antrean stok saat transaksi kasir akan diurutkan berdasarkan Tanggal Expired paling dekat.\n"
+                    "• Saat Restock barang baru nanti, Tanggal Expired WAJIB diisi agar antrean FEFO presisi.\n"
+                    "• Stok lama tanpa Tanggal Expired akan dijual PALING PERTAMA (FIFO) sebelum memotong batch berexpired.",
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colorScheme.onSurface,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
+  Widget _buildInventoriOption(
+    String title,
+    String subtitle,
+    bool selected,
+    VoidCallback onTap,
+    ColorScheme colorScheme,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerHighest.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.outline.withOpacity(0.2),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==================== WIDGET HELPER ====================
   Widget _buildSectionTitle(String title, ColorScheme colorScheme) {
     return Text(
       title,
@@ -683,6 +793,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
     ColorScheme colorScheme, {
     Widget? suffixIcon,
     bool isLocked = false,
+    Widget? prefixIcon,
   }) {
     return InputDecoration(
       hintText: hint,
@@ -697,6 +808,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       isDense: true,
       suffixIcon: suffixIcon,
+      prefixIcon: prefixIcon,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.2)),
@@ -725,38 +837,76 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
     );
   }
 
-  // =======================================================================
-  // LOGIKA SIMPAN & DIALOG
-  // =======================================================================
-
+  // ==================== LOGIKA SIMPAN ====================
   void _simpanPerubahan() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (_initialInventoryMethod == 'fifo' && _inventoryMethod == 'fefo') {
+      final ok = await _konfirmasiUbahKeFefo();
+      if (!ok) return;
+    }
+
+    final barcodeUtama = _barcodeController.text.trim().isNotEmpty
+        ? _barcodeController.text.trim()
+        : null;
+    final aliasBarcodes = _aliasControllers
+        .map((c) => c.text.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final konflik = await _controller.cekKonflikBarcode(
+      productId: widget.productId,
+      barcodeUtama: barcodeUtama,
+      aliasBarcodes: aliasBarcodes,
+    );
+
+    if (konflik.isNotEmpty) {
+      if (!mounted) return;
+      final message =
+          'Barcode berikut sudah digunakan oleh produk lain:\n- ${konflik.join('\n- ')}';
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Konflik Barcode'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    _eksekusiSimpan(barcodeUtama, aliasBarcodes);
+  }
+
+  void _eksekusiSimpan(String? barcodeUtama, List<String> aliasBarcodes) async {
     final sellPrice =
         double.tryParse(
           _hargaJualController.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ) ??
         0.0;
-
     final categoryId = _cariCategoryId(_selectedKategori);
 
     try {
-      final hasil = await _controller.editProdukDenganDeteksiBatch(
+      final hasil = await _controller.editProdukDenganAlias(
         productId: widget.productId,
         name: _namaController.text.trim(),
         sellPriceBaru: sellPrice,
-        barcode: _barcodeController.text.trim().isNotEmpty
-            ? _barcodeController.text.trim()
-            : null,
+        barcode: barcodeUtama,
         categoryId: categoryId,
         inventoryMethod: _inventoryMethod,
+        aliasBarcodes: aliasBarcodes,
+        aliasIdsToDelete: _aliasIdsToDelete
+            .toList(), // <-- KIRIMKAN DAFTAR ID YANG AKAN DIHAPUS
       );
 
       if (!mounted) return;
-
       final List<Map<String, dynamic>> batchTerdampak =
           List<Map<String, dynamic>>.from(hasil['batch_terdampak'] ?? []);
-
       if (batchTerdampak.isNotEmpty) {
         await _tampilkanDialogPilihBatch(
           batchTerdampak: batchTerdampak,
@@ -764,9 +914,7 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
           hargaBaru: hasil['harga_baru'] as double,
         );
       }
-
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('✅ Produk berhasil diperbarui'),
@@ -784,6 +932,46 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
         );
       }
     }
+  }
+
+  Future<bool> _konfirmasiUbahKeFefo() async {
+    final colorScheme = Theme.of(context).colorScheme;
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: colorScheme.tertiary),
+                const SizedBox(width: 8),
+                const Text(
+                  "Ubah ke FEFO?",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            content: const Text(
+              "Anda merubah metode inventori produk ini ke FEFO.\n\n"
+              "Sistem akan memotong stok berdasarkan tanggal kedaluwarsa terdekat. "
+              "Pastikan Anda rutin memasukkan tanggal expired saat restock barang.",
+              style: TextStyle(fontSize: 13, height: 1.4),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text("Batal"),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text("Ya, Terapkan FEFO"),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _tampilkanDialogPilihBatch({
@@ -821,11 +1009,8 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Harga jual berubah dari Rp ${hargaLama.toStringAsFixed(0)} '
-                      'menjadi Rp ${hargaBaru.toStringAsFixed(0)}.\n'
-                      '${batchTerdampak.length} batch stok lama akan otomatis '
-                      'ikut harga baru. Pilih batch yang mau dipertahankan '
-                      'di harga lama (Rp ${hargaLama.toStringAsFixed(0)}):',
+                      'Harga jual berubah dari Rp ${hargaLama.toStringAsFixed(0)} menjadi Rp ${hargaBaru.toStringAsFixed(0)}.\n'
+                      '${batchTerdampak.length} batch stok lama akan otomatis ikut harga baru. Pilih batch yang mau dipertahankan di harga lama (Rp ${hargaLama.toStringAsFixed(0)}):',
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 13,
@@ -920,9 +1105,8 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
                                   hargaLama: hargaLama,
                                 );
                               }
-                              if (dialogContext.mounted) {
+                              if (dialogContext.mounted)
                                 Navigator.pop(dialogContext);
-                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colorScheme.primary,
@@ -956,7 +1140,6 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
 
   void _hapusProduk() {
     final colorScheme = Theme.of(context).colorScheme;
-
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -986,8 +1169,9 @@ class _EditProdukScreenState extends State<EditProdukScreen> {
             ),
             TextButton(
               onPressed: () {
-                // TODO: Implementasi hapus produk
+                _controller.hapusProduk(widget.productId);
                 Navigator.pop(dialogContext);
+                Navigator.pop(context); // kembali ke halaman sebelumnya
               },
               child: Text(
                 'Hapus',

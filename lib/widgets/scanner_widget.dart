@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import '/utils/permission_helper.dart'; // Sesuaikan path jika perlu
+import '/utils/permission_helper.dart';
 
 class ScannerWidget extends StatefulWidget {
   final bool isAktif;
@@ -20,20 +20,23 @@ class _ScannerWidgetState extends State<ScannerWidget> {
   bool _hasPermission = false;
   bool _isCheckingPermission = true;
 
-  late MobileScannerController _scannerController;
+  MobileScannerController? _scannerController;
 
   @override
   void initState() {
     super.initState();
-    _initScannerController();
-
     if (widget.isAktif) {
       _checkAndRequestPermission();
     }
   }
 
   void _initScannerController() {
+    // Matikan controller lama jika ada
+    _scannerController?.dispose();
+
+    // PERBAIKAN 1: Matikan autoStart bawaan agar tidak dikendalikan ganda oleh pustaka
     _scannerController = MobileScannerController(
+      autoStart: false,
       facing: CameraFacing.back,
       torchEnabled: false,
       formats: const [BarcodeFormat.all],
@@ -44,17 +47,23 @@ class _ScannerWidgetState extends State<ScannerWidget> {
   void didUpdateWidget(covariant ScannerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // 🔴 PERBAIKAN: Gunakan stop() dan start() saja untuk lifecycle-nya
+    // PERBAIKAN 2: Jika status berubah aktif -> minta izin lalu inisialisasi controller
     if (widget.isAktif && !oldWidget.isAktif) {
-      _checkAndRequestPermission(); // Fungsi ini akan memanggil .start() jika izin OK
+      _checkAndRequestPermission();
     } else if (!widget.isAktif && oldWidget.isAktif) {
-      _scannerController.stop(); // Otomatis matikan kamera dan senter
+      // Jika dinonaktifkan, cukup dispose controller dengan aman
+      _stopAndDisposeController();
     }
+  }
+
+  void _stopAndDisposeController() {
+    _scannerController?.dispose();
+    _scannerController = null;
   }
 
   @override
   void dispose() {
-    _scannerController.dispose();
+    _stopAndDisposeController();
     super.dispose();
   }
 
@@ -65,15 +74,21 @@ class _ScannerWidgetState extends State<ScannerWidget> {
 
     bool granted = await PermissionHelper.requestCameraPermission();
 
-    if (mounted) {
-      setState(() {
-        _hasPermission = granted;
-        _isCheckingPermission = false;
-      });
+    if (!mounted) return;
 
-      // Jika izin diberikan dan widget masih aktif, mulai kamera
-      if (granted && widget.isAktif) {
-        _scannerController.start();
+    setState(() {
+      _hasPermission = granted;
+      _isCheckingPermission = false;
+    });
+
+    if (granted && widget.isAktif) {
+      _initScannerController();
+
+      // PERBAIKAN 3: Bungkus start() dengan try-catch & periksa status controller
+      try {
+        await _scannerController?.start();
+      } catch (e) {
+        debugPrint("Kamera start dibatalkan karena toggle cepat: $e");
       }
     }
   }
@@ -108,7 +123,7 @@ class _ScannerWidgetState extends State<ScannerWidget> {
       );
     }
 
-    if (!_hasPermission) {
+    if (!_hasPermission || _scannerController == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -141,18 +156,12 @@ class _ScannerWidgetState extends State<ScannerWidget> {
 
     return Stack(
       children: [
-        // 1. Kamera Utama dengan Gesture "Click to Focus"
+        // Kamera Utama
         GestureDetector(
-          onTapDown: (details) {
-            // Karena layar HP dan sensor kamera punya resolusi berbeda,
-            // mobile_scanner butuh koordinat relatif 0.0 - 1.0
-            // Sebagai pengaman, kita taruh di try-catch agar jika tidak didukung tidak akan crash
-            try {
-              // Untuk versi yang kamu pakai, setFocusPoint menggunakan Offset (0.0 sampai 1.0)
-              // _scannerController.setFocusPoint(Offset(0.5, 0.5)); // Contoh ke tengah
-            } catch (_) {}
-          },
+          onTapDown: (_) {},
           child: MobileScanner(
+            // PERBAIKAN 4: Tambahkan UniqueKey agar Flutter membuat ulang texture native saat kamera di-toggle
+            key: UniqueKey(),
             controller: _scannerController,
             onDetect: (capture) {
               final List<Barcode> barcodes = capture.barcodes;
@@ -166,7 +175,7 @@ class _ScannerWidgetState extends State<ScannerWidget> {
           ),
         ),
 
-        // 2. Tombol Senter Melayang
+        // Tombol Senter
         Positioned(
           top: 12,
           right: 12,
@@ -176,13 +185,10 @@ class _ScannerWidgetState extends State<ScannerWidget> {
               borderRadius: BorderRadius.circular(50),
             ),
             child: IconButton(
-              onPressed: () => _scannerController.toggleTorch(),
-
-              // 🔴 PERBAIKAN: Listen ke state utama controller, lalu ambil properti torchState
+              onPressed: () => _scannerController?.toggleTorch(),
               icon: ValueListenableBuilder<MobileScannerState>(
-                valueListenable: _scannerController,
+                valueListenable: _scannerController!,
                 builder: (context, state, child) {
-                  // Cek apakah state.torchState bernilai nyala (on)
                   if (state.torchState == TorchState.on) {
                     return const Icon(
                       Icons.flashlight_on,
@@ -201,7 +207,7 @@ class _ScannerWidgetState extends State<ScannerWidget> {
           ),
         ),
 
-        // 3. Penanda Crosshair (Titik Bidik Barcode)
+        // Crosshair
         Center(
           child: Container(
             width: 200,

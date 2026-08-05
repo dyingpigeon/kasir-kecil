@@ -646,6 +646,34 @@ class KasirController extends ChangeNotifier {
     required double defaultSellPrice,
     double pilihanQty = 1.0,
   }) async {
+    // 1. Jika barang fisik, periksa sisa stok riil di database terlebih dahulu
+    if (productType != 'service') {
+      final availableBatches = await DatabaseHelperNew.instance.transaction
+          .getAvailableBatches(productId);
+
+      double totalStokGudang = 0;
+      for (final b in availableBatches) {
+        totalStokGudang += (b['qty_remaining'] as num).toDouble();
+      }
+
+      // Hitung qty yang saat ini sudah ada di keranjang
+      double qtyDiKeranjangSekarang = 0;
+      final existingIndex = _keranjang.indexWhere(
+        (item) => item['product_id'] == productId,
+      );
+      if (existingIndex != -1) {
+        qtyDiKeranjangSekarang = (_keranjang[existingIndex]['qty'] as num)
+            .toDouble();
+      }
+
+      // Batasi jika penambahan baru melebihi stok gudang
+      if ((qtyDiKeranjangSekarang + pilihanQty) > totalStokGudang) {
+        debugPrint("Gagal tambah: Qty melebihi stok gudang ($totalStokGudang)");
+        return; // Batalkan proses penambahan
+      }
+    }
+
+    // 2. Eksekusi penambahan item jika stok mencukupi
     final index = _keranjang.indexWhere(
       (item) => item['product_id'] == productId,
     );

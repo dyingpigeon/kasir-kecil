@@ -1,18 +1,21 @@
+// lib/services/remote/google_drive_service.dart
+
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:kasir_kecil/services/local/backup_service.dart'; // ← TAMBAH INI
 
 class GoogleDriveService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   static GoogleSignInAccount? currentUser;
   static bool _isInitialized = false;
 
-  // 🔴 UBAH SCOPE: Menggunakan driveAppdataScope agar file masuk ke folder tersembunyi (appDataFolder)
-  // static const List<String> _scopes = [drive.DriveApi.driveAppdataScope];
-
-  // Ubah scope dari driveAppdataScope ke driveFileScope
+  // 🔴 SAAT INI: driveFileScope untuk debugging
+  // 🔜 PRODUKSI: Ganti ke driveAppdataScope agar file masuk folder tersembunyi
   static const List<String> _scopes = [drive.DriveApi.driveFileScope];
+  // static const List<String> _scopes = [drive.DriveApi.driveAppdataScope];
 
   static Future<void> _ensureInitialized() async {
     if (!_isInitialized) {
@@ -64,55 +67,76 @@ class GoogleDriveService {
     }
   }
 
-  // /// 🔴 FUNGSI UPLOAD: Menembak file database langsung ke Hidden Folder AppData Google Drive
-  // /// FUNGSI UPLOAD: Menembak file database langsung ke Hidden Folder AppData Google Drive
-  // /// FUNGSI UPLOAD: Menembak file database langsung ke Hidden Folder AppData Google Drive
-  // static Future<bool> uploadBackupKeDrive(File dbFile) async {
-  //   try {
-  //     // Pastikan user sudah login
-  //     final account =
-  //         currentUser ?? await _googleSignIn.attemptLightweightAuthentication();
-  //     if (account == null) {
-  //       print("❌ Gagal Cloud Backup: User belum login Google.");
-  //       return false;
-  //     }
+  // ─────────────────────────────────────────────────────────
+  // UPLOAD TERENKRIPSI (fungsi utama yang dipakai production)
+  // ─────────────────────────────────────────────────────────
 
-  //     print("Mengambil token otorisasi aktif...");
+  /// Upload database ke Google Drive dengan enkripsi AES-256.
+  /// [googleUid] digunakan sebagai bahan kunci enkripsi.
+  /// File yang diupload berekstensi .enc untuk membedakan dari backup mentah.
+  static Future<bool> uploadBackupTerenkripsi(String googleUid) async {
+    try {
+      final account =
+          currentUser ?? await _googleSignIn.attemptLightweightAuthentication();
+      if (account == null) {
+        print("❌ Gagal Cloud Backup: User belum login Google.");
+        return false;
+      }
 
-  //     // 🔴 PERBAIKAN MATANG: Panggil dengan nama fungsi yang benar sesuai kelasmu
-  //     final Map<String, String>? authHeaders = await account.authorizationClient
-  //         .authorizationHeaders(_scopes);
+      // Enkripsi database via BackupService
+      final backupService = BackupService();
+      final encryptedBytes = await backupService.ambilBytesDbTerenkripsi(
+        googleUid,
+      );
+      if (encryptedBytes == null) {
+        print("❌ Gagal enkripsi database untuk upload.");
+        return false;
+      }
 
-  //     if (authHeaders == null) {
-  //       print("❌ Gagal mengambil header otorisasi. Token kosong.");
-  //       return false;
-  //     }
+      final Map<String, String>? authHeaders = await account.authorizationClient
+          .authorizationHeaders(_scopes);
+      if (authHeaders == null) {
+        print("❌ Gagal mengambil header otorisasi.");
+        return false;
+      }
 
-  //     final authenticateClient = AuthenticatedClient(authHeaders);
-  //     final driveApi = drive.DriveApi(authenticateClient);
+      final authenticateClient = AuthenticatedClient(authHeaders);
+      final driveApi = drive.DriveApi(authenticateClient);
 
-  //     // Metadata file Google Drive
-  //     final now = DateTime.now();
-  //     final timestamp =
-  //         "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
+      // Tentukan parent — appDataFolder saat produksi, folder biasa saat debug
+      final String folderId = await _getOrCreateFolder(
+        driveApi,
+        'kasir_kecil_backup',
+      );
 
-  //     final driveFile = drive.File()
-  //       ..name = "kasir_kecil_cloud_backup_$timestamp.db"
-  //       ..parents = ['appDataFolder'];
+      final now = DateTime.now();
+      final timestamp =
+          "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_"
+          "${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
 
-  //     print("Sedang mengunggah file ke Google Drive AppData...");
-  //     final media = drive.Media(dbFile.openRead(), dbFile.lengthSync());
+      final driveFile = drive.File()
+        ..name =
+            "kasir_kecil_cloud_backup_$timestamp.enc" // ← ekstensi .enc
+        ..parents = [folderId];
 
-  //     await driveApi.files.create(driveFile, uploadMedia: media);
-  //     print(
-  //       "✅ CLOUD BACKUP SUKSES: Tersimpan aman di Hidden AppData Google Drive.",
-  //     );
-  //     return true;
-  //   } catch (e) {
-  //     print("❌ GAGAL UPLOAD KE GDRIVE: $e");
-  //     return false;
-  //   }
-  // }
+      // Stream dari bytes terenkripsi
+      final stream = Stream.fromIterable(
+        _splitBytes(encryptedBytes, 65536), // chunk 64KB
+      );
+      final media = drive.Media(stream, encryptedBytes.length);
+
+      await driveApi.files.create(driveFile, uploadMedia: media);
+      print("✅ CLOUD BACKUP TERENKRIPSI SUKSES");
+      return true;
+    } catch (e) {
+      print("❌ GAGAL UPLOAD TERENKRIPSI KE GDRIVE: $e");
+      return false;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // UPLOAD MENTAH (untuk debugging — hapus saat produksi)
+  // ─────────────────────────────────────────────────────────
 
   static Future<bool> uploadBackupKeDrive(File dbFile) async {
     try {
@@ -125,34 +149,32 @@ class GoogleDriveService {
 
       final Map<String, String>? authHeaders = await account.authorizationClient
           .authorizationHeaders(_scopes);
-
       if (authHeaders == null) {
-        print("❌ Gagal mengambil header otorisasi. Token kosong.");
+        print("❌ Gagal mengambil header otorisasi.");
         return false;
       }
 
       final authenticateClient = AuthenticatedClient(authHeaders);
       final driveApi = drive.DriveApi(authenticateClient);
 
-      // Cari folder "kasir_kecil_backup", buat kalau belum ada
       final String folderId = await _getOrCreateFolder(
         driveApi,
         'kasir_kecil_backup',
       );
 
-      // Upload file ke folder tersebut
       final now = DateTime.now();
       final timestamp =
-          "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
+          "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_"
+          "${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
 
       final driveFile = drive.File()
         ..name = "kasir_kecil_cloud_backup_$timestamp.db"
-        ..parents = [folderId]; // ← pakai folderId, bukan 'appDataFolder'
+        ..parents = [folderId];
 
       final media = drive.Media(dbFile.openRead(), dbFile.lengthSync());
       await driveApi.files.create(driveFile, uploadMedia: media);
 
-      print("✅ CLOUD BACKUP SUKSES: Tersimpan di Drive/kasir_kecil_backup/");
+      print("✅ CLOUD BACKUP SUKSES (mentah/debug)");
       return true;
     } catch (e) {
       print("❌ GAGAL UPLOAD KE GDRIVE: $e");
@@ -160,12 +182,14 @@ class GoogleDriveService {
     }
   }
 
-  /// Cari folder by name, return ID-nya. Buat baru kalau belum ada.
+  // ─────────────────────────────────────────────────────────
+  // PRIVATE HELPERS
+  // ─────────────────────────────────────────────────────────
+
   static Future<String> _getOrCreateFolder(
     drive.DriveApi driveApi,
     String folderName,
   ) async {
-    // Cari dulu
     final result = await driveApi.files.list(
       q: "mimeType='application/vnd.google-apps.folder' and name='$folderName' and trashed=false",
       spaces: 'drive',
@@ -173,22 +197,33 @@ class GoogleDriveService {
     );
 
     if (result.files != null && result.files!.isNotEmpty) {
-      print("📁 Folder '$folderName' ditemukan: ${result.files!.first.id}");
       return result.files!.first.id!;
     }
 
-    // Belum ada → buat baru
     final folder = drive.File()
       ..name = folderName
       ..mimeType = 'application/vnd.google-apps.folder';
 
     final created = await driveApi.files.create(folder);
-    print("📁 Folder '$folderName' dibuat baru: ${created.id}");
     return created.id!;
+  }
+
+  /// Pecah Uint8List menjadi chunks untuk streaming upload
+  static List<List<int>> _splitBytes(Uint8List bytes, int chunkSize) {
+    final chunks = <List<int>>[];
+    for (var i = 0; i < bytes.length; i += chunkSize) {
+      chunks.add(
+        bytes.sublist(
+          i,
+          i + chunkSize > bytes.length ? bytes.length : i + chunkSize,
+        ),
+      );
+    }
+    return chunks;
   }
 }
 
-/// 🔴 HTTP CLIENT HELPER: Pembungkus HTTP request agar membawa token auth Google secara otomatis
+/// HTTP Client yang membawa token auth Google secara otomatis
 class AuthenticatedClient extends http.BaseClient {
   final Map<String, String> _headers;
   final http.Client _client = http.Client();

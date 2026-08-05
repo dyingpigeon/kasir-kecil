@@ -103,7 +103,7 @@ class YearlyLaporanView extends StatelessWidget {
         const SizedBox(height: 16),
         TopProductsList(title: "TOP PRODUK TAHUN $dateLabel", products: topProducts),
         const SizedBox(height: 16),
-        const LaporanActionButtons(showAudit: false),
+        // const LaporanActionButtons(showAudit: false),
       ],
     );
   }

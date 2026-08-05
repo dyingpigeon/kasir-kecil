@@ -1,9 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'backup_history_screen.dart';
 import 'package:kasir_kecil/services/local/backup_service.dart';
 import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
+
+// Enum untuk pilihan restore
+enum RestoreOption { auto, file, cloud }
 
 class BackupDataScreen extends StatefulWidget {
   const BackupDataScreen({super.key});
@@ -16,17 +21,15 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
   String frequency = '2x sehari';
   final BackupService _backupService = BackupService();
   late final CloudSyncController _cloudController;
-  // late final SecurityController _settigsController;
-  bool _autoBackupEnabled = true; // ← tambah field ini
+  bool _autoBackupEnabled = true;
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _cloudController = context.read<CloudSyncController>();
-    // Inisialisasi controller
-    // _settigsController = SecurityController();
     _autoBackupEnabled = _cloudController.autoBackupEnabled;
-    frequency = _cloudController.backupFrequency; // ← tambah in
+    frequency = _cloudController.backupFrequency;
   }
 
   void _showSnackBar(String message, bool isSuccess) {
@@ -52,25 +55,8 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
     }
   }
 
-  // Future<void> _handleLocalBackup() async {
-  //   setState(() {}); // Trigger loading lokal jika perlu
-  //   bool sukses = await _backupService.backupLokal();
-  //   setState(() {});
-
-  //   if (sukses) {
-  //     _showSnackBar(
-  //       "Backup lokal sukses (Tersimpan di Internal & Downloads/Kasir Kecil/)!",
-  //       true,
-  //     );
-  //   } else {
-  //     _showSnackBar("Backup lokal gagal.", false);
-  //   }
-  // }
-
   Future<void> _handleLocalBackup() async {
-    bool sukses = await _backupService.backupLokal(
-      trigger: 'manual',
-    ); // ← tambah trigger
+    bool sukses = await _backupService.backupLokal(trigger: 'manual');
     if (sukses) {
       _showSnackBar(
         "Backup lokal sukses (Tersimpan di Internal & Downloads/Kasir Kecil/)!",
@@ -91,23 +77,93 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
     }
 
     File? dbFile = await _backupService.getActiveDatabaseFile();
-    if (dbFile != null) {
-      bool suksesCloud = await _cloudController.backupDatabase(dbFile);
-      if (suksesCloud) {
-        _showSnackBar("Backup ke Cloud Google Drive Berhasil!", true);
-      } else {
-        _showSnackBar("Gagal mengunggah cadangan ke Google Drive.", false);
-      }
-    } else {
+    if (dbFile == null) {
       _showSnackBar("File database utama tidak ditemukan.", false);
+      return;
+    }
+
+    _showSnackBar(
+      "Backup ke Google Drive sedang berjalan di latar belakang...",
+      true,
+    );
+
+    unawaited(
+      _cloudController.backupDatabase().then((sukses) {
+        if (!mounted) return;
+        if (sukses) {
+          _showSnackBar("✅ Backup ke Google Drive selesai!", true);
+        } else {
+          _showSnackBar("❌ Gagal mengunggah ke Google Drive.", false);
+        }
+      }),
+    );
+  }
+
+  // ─── RESTORE UTAMA ──────────────────────────────────────────────
+  Future<void> _handleRestore() async {
+    final option = await _showRestoreOptionsDialog();
+    if (option == null) return;
+
+    switch (option) {
+      case RestoreOption.auto:
+        await _confirmAndRestoreAuto();
+        break;
+      case RestoreOption.file:
+        await _confirmAndRestoreFile();
+        break;
+      case RestoreOption.cloud:
+        _showPlaceholderDialog();
+        break;
     }
   }
 
-  Future<void> _handleRestore() async {
-    bool? konfirmasi = await showDialog<bool>(
+  // ─── DIALOG PILIHAN METODE RESTORE ─────────────────────────────
+  Future<RestoreOption?> _showRestoreOptionsDialog() async {
+    return showDialog<RestoreOption>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Restore Data?"),
+        title: const Text('Pilih Metode Restore'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.restore),
+              title: const Text('Auto Restore'),
+              subtitle: const Text('Restore dari backup internal otomatis'),
+              onTap: () => Navigator.pop(context, RestoreOption.auto),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.folder_open),
+              title: const Text('Pilih File Sendiri'),
+              subtitle: const Text('Pilih file backup dari penyimpanan'),
+              onTap: () => Navigator.pop(context, RestoreOption.file),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.cloud_download),
+              title: const Text('Restore dari Cloud'),
+              subtitle: const Text('(Segera hadir)'),
+              onTap: () => Navigator.pop(context, RestoreOption.cloud),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── AUTO RESTORE ──────────────────────────────────────────────
+  Future<void> _confirmAndRestoreAuto() async {
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Restore Data Otomatis?"),
         content: const Text(
           "Data transaksi saat ini akan digantikan oleh data dari file backup internal. Lanjutkan?",
         ),
@@ -126,40 +182,144 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
         ],
       ),
     );
+    if (confirm != true) return;
+    await _restoreAuto();
+  }
 
-    if (konfirmasi != true) return;
-
-    setState(() {}); // Trigger loading
+  Future<void> _restoreAuto() async {
+    setState(() => _isLoading = true);
     bool sukses = await _backupService.restoreLokal();
-    setState(() {});
+    setState(() => _isLoading = false);
 
     if (sukses) {
-      _showSnackBar(
-        "Restore data dari internal rumah aplikasi sukses! Harap restart aplikasi.",
-        true,
-      );
+      _showSnackBar("Restore data sukses! Harap restart aplikasi.", true);
+      return;
+    }
+
+    // Jika gagal, tawarkan pilih file manual
+    final bool? pilihManual = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("File backup tidak ditemukan"),
+        content: const Text(
+          "Tidak ada file backup di penyimpanan internal aplikasi.\n\n"
+          "Apakah kamu ingin memilih file backup dari folder Downloads atau penyimpanan lain?",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Batal"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Pilih File"),
+          ),
+        ],
+      ),
+    );
+
+    if (pilihManual == true) {
+      await _restoreFromFilePicker();
     } else {
-      _showSnackBar(
-        "Gagal memulihkan data. File backup tidak ditemukan.",
-        false,
-      );
+      _showSnackBar("Restore dibatalkan.", false);
     }
   }
 
+  // ─── RESTORE DARI FILE PILIHAN USER ────────────────────────────
+  Future<void> _confirmAndRestoreFile() async {
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Pilih File Backup?"),
+        content: const Text(
+          "Anda akan memilih file backup dari penyimpanan. Lanjutkan?",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Batal"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Pilih File"),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    await _restoreFromFilePicker();
+  }
+
+  Future<void> _restoreFromFilePicker() async {
+    FilePickerResult? result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['kkcil'],
+      initialDirectory: '/storage/emulated/0/Download/Kasir Kecil',
+      dialogTitle: 'Pilih file backup',
+    );
+
+    if (!mounted) return;
+
+    if (result != null && result.files.single.path != null) {
+      String filePath = result.files.single.path!;
+      String extension = filePath.split('.').last.toLowerCase();
+
+      if (['db', 'sqlite', 'backup', 'kkcl', 'kkcil'].contains(extension)) {
+        setState(() => _isLoading = true);
+        bool sukses = await _backupService.restoreFromFile(filePath);
+        setState(() => _isLoading = false);
+
+        if (sukses) {
+          _showSnackBar("Restore data sukses! Harap restart aplikasi.", true);
+        } else {
+          _showSnackBar(
+            "Gagal memulihkan data. Pastikan file backup valid dan tidak korup.",
+            false,
+          );
+        }
+      } else {
+        _showSnackBar(
+          "Format file tidak didukung. Pilih file .db, .sqlite, atau .backup",
+          false,
+        );
+      }
+    } else {
+      _showSnackBar("Restore dibatalkan.", false);
+    }
+  }
+
+  // ─── PLACEHOLDER RESTORE DARI CLOUD ────────────────────────────
+  void _showPlaceholderDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Fitur Restore dari Cloud"),
+        content: const Text(
+          "Fitur ini akan segera hadir.\n\n"
+          "Anda akan diminta login ke akun Google Drive untuk mengakses backup cloud.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("OK"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── BUILD ───────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = colorScheme.surface;
-    final cardColor = colorScheme.surfaceContainerHighest;
+    final cardColor = colorScheme.surface;
     final primaryColor = colorScheme.primary;
 
-    // Bungkus seluruh Scaffold dengan Consumer agar UI update otomatis saat login/logout/loading
     return Consumer<CloudSyncController>(
       builder: (context, cloud, child) {
         return Scaffold(
-          backgroundColor: backgroundColor,
           appBar: AppBar(
-            backgroundColor: backgroundColor,
             elevation: 0,
             leading: IconButton(
               icon: Icon(
@@ -179,7 +339,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
             ),
             centerTitle: true,
           ),
-          body: cloud.isLoading
+          body: cloud.isLoading || _isLoading
               ? Center(child: CircularProgressIndicator(color: primaryColor))
               : ListView(
                   padding: const EdgeInsets.symmetric(
@@ -390,7 +550,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
                     const SizedBox(height: 6),
                     _buildActionButton(
                       icon: Icons.download_outlined,
-                      label: "Restore data dari lokal",
+                      label: "Restore data",
                       cardColor: cardColor,
                       colorScheme: colorScheme,
                       onPressed: _handleRestore,
@@ -479,7 +639,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
       onSelected: (bool selected) {
         if (selected) {
           setState(() => frequency = label);
-          _cloudController.setFrequency(label); // ← tambah
+          _cloudController.setFrequency(label);
         }
       },
     );

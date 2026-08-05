@@ -27,15 +27,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
           icon: Icon(
             Icons.arrow_back_ios_new,
             size: 18,
+            color: colorScheme.onSurface,
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           "Notifikasi",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+          ),
         ),
         centerTitle: true,
       ),
+
       body: Consumer<AppSettingController>(
         builder: (context, controller, child) {
           if (controller.isLoading) {

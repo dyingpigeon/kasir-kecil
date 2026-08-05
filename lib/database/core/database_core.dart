@@ -1,10 +1,8 @@
-// lib/database/core/database_core.dart
-
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'database_constants.dart';
 
-/// Semua import tabel
+/// Import semua tabel
 import '../tables/table_app_settings.dart';
 import '../tables/table_categories.dart';
 import '../tables/table_fmcg_catalog.dart';
@@ -26,7 +24,7 @@ import '../tables/table_notification_logs.dart';
 import '../tables/table_views.dart';
 
 /// Import seed runner
-import '../seeds/seed_runner.dart';
+// import '../seeds/seed_runner.dart';
 
 class DatabaseCore {
   DatabaseCore._();
@@ -34,8 +32,9 @@ class DatabaseCore {
 
   static Database? _database;
 
+  /// Getter database dengan pengecekan koneksi aktif
   Future<Database> get database async {
-    if (_database != null) return _database!;
+    if (_database != null && _database!.isOpen) return _database!;
     _database = await _initDatabase();
     return _database!;
   }
@@ -89,6 +88,24 @@ class DatabaseCore {
     // ===============================================
     // Jalankan seeder
     // ===============================================
-    await SeedRunner.run(db);
+    // await SeedRunner.run(db);
+  }
+
+  // ===============================================================
+  // MANAJEMEN KONEKSI UNTUK PROSES RESTORE DATABASE
+  // ===============================================================
+
+  /// Menutup koneksi database aktif & mengosongkan variabel instance
+  Future<void> closeDatabase() async {
+    if (_database != null && _database!.isOpen) {
+      await _database!.close();
+      _database = null;
+    }
+  }
+
+  /// Membuka kembali koneksi baru setelah file database ditimpa
+  Future<Database> reinitDatabase() async {
+    await closeDatabase();
+    return await database;
   }
 }

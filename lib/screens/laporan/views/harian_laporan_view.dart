@@ -3,17 +3,30 @@ import '../widgets/financial_details_card.dart';
 import '../widgets/laporan_action_buttons.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/transaction_card.dart';
+import '../riwayat_transaksi_screen.dart';
 
 class DailyLaporanView extends StatelessWidget {
   final String dateLabel;
   final Map<String, dynamic> ringkasan;
   final List<Map<String, dynamic>> transactions;
 
+  // 💡 Menambahkan callback parameter untuk diteruskan ke LaporanActionButtons
+  final VoidCallback onPdfPressed;
+  final VoidCallback onWaPressed;
+  final VoidCallback onCsvPressed;
+  final VoidCallback onXlsxPressed;
+  final VoidCallback onAuditPressed;
+
   const DailyLaporanView({
     super.key,
     required this.dateLabel,
     required this.ringkasan,
     required this.transactions,
+    required this.onPdfPressed,
+    required this.onWaPressed,
+    required this.onCsvPressed,
+    required this.onXlsxPressed,
+    required this.onAuditPressed,
   });
 
   // Helper Format Rupiah Internal
@@ -44,7 +57,7 @@ class DailyLaporanView extends StatelessWidget {
       children: [
         Center(
           child: Text(
-            dateLabel, // 💡 Menampilkan tanggal riil!
+            dateLabel, // Menampilkan tanggal riil!
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
@@ -94,7 +107,7 @@ class DailyLaporanView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // 💡 Memasukkan data riil ke kartu rincian keuangan
+        // Memasukkan data riil ke kartu rincian keuangan
         FinancialDetailsCard(
           omzet: _fmt(omzet),
           hpp: _fmt(hpp),
@@ -104,12 +117,19 @@ class DailyLaporanView extends StatelessWidget {
         ),
 
         const SizedBox(height: 16),
-        const LaporanActionButtons(showAudit: true),
 
-        // ... (kodingan di atas tetap sama)
+        // 💡 Memasukkan callback ke dumb widget LaporanActionButtons
+        LaporanActionButtons(
+          showAudit: true,
+          onPdfPressed: onPdfPressed,
+          onWaPressed: onWaPressed,
+          onCsvPressed: onCsvPressed,
+          onXlsxPressed: onXlsxPressed,
+          onAuditPressed: onAuditPressed,
+        ),
+
         const SizedBox(height: 24),
 
-        // 💡 BAGIAN INI YANG DIUBAH
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -123,21 +143,21 @@ class DailyLaporanView extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () {
-                // Aksi navigasi ke halaman Riwayat Lengkap
-                print("Navigasi ke Semua Transaksi");
-                // Navigator.push(context, MaterialPageRoute(builder: (_) => SemuaTransaksiScreen()));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const RiwayatTransaksiScreen(),
+                  ),
+                );
               },
               icon: const Icon(Icons.chevron_right, size: 18),
               label: const Text("Lihat Semua"),
-              style: TextButton.styleFrom(
-                visualDensity:
-                    VisualDensity.compact, // Agar tidak terlalu makan tempat
-              ),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             ),
           ],
         ),
 
-        const SizedBox(height: 8), // Sedikit diperkecil karena tadi ada row
+        const SizedBox(height: 8),
         if (transactions.isEmpty)
           Center(
             child: Padding(
@@ -150,9 +170,13 @@ class DailyLaporanView extends StatelessWidget {
           ),
 
         // Menampilkan 5 transaksi terakhir saja agar tidak terlalu panjang
-        ...transactions.take(5).map((trx) => TransactionCard(trx: trx)),
+        ...transactions.take(5).map((trx) {
+          // Amankan data agar tidak crash jika invoice_number atau field lain dibaca sebagai int
+          final safeTrx = Map<String, dynamic>.from(trx);
+          safeTrx['invoice_number'] = trx['invoice_number']?.toString() ?? '-';
 
-        // ... (selanjutnya tetap sama)
+          return TransactionCard(trx: safeTrx);
+        }),
       ],
     );
   }

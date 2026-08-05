@@ -70,8 +70,9 @@ class TransactionQueries {
         ? (methodResult.first['inventory_method'] as String? ?? 'fifo')
         : 'fifo';
 
+    // 💡 DIUBAH: Batch NULL (stok lama) menduduki prioritas utama (0), baru diikuti batch berexpired (1)
     final orderBy = method == 'fefo'
-        ? 'expired_at ASC, received_at ASC'
+        ? 'CASE WHEN expired_at IS NULL THEN 0 ELSE 1 END ASC, received_at ASC, expired_at ASC'
         : 'received_at ASC';
 
     return await database.query(
@@ -127,8 +128,10 @@ class TransactionQueries {
             final method = methodResult.isNotEmpty
                 ? (methodResult.first['inventory_method'] as String? ?? 'fifo')
                 : 'fifo';
+
+            // 💡 DIUBAH: Batch NULL (stok lama) menduduki prioritas utama (0), baru diikuti batch berexpired (1)
             final orderBy = method == 'fefo'
-                ? 'expired_at ASC, received_at ASC'
+                ? 'CASE WHEN expired_at IS NULL THEN 0 ELSE 1 END ASC, received_at ASC, expired_at ASC'
                 : 'received_at ASC';
 
             final batches = await txn.query(
