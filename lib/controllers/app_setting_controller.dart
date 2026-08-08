@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/database/database_helper.dart'; // ← tetap, asal file lama sudah dihapus
+import 'package:kasir_kecil/database/queries/setting_queries.dart';
 import 'package:kasir_kecil/services/local/notification_service.dart';
 
 class AppSettingController extends ChangeNotifier {
@@ -11,31 +12,63 @@ class AppSettingController extends ChangeNotifier {
   // ==========================================
   // 1. STATE / VARIABEL PENGATURAN
   // ==========================================
-  String _storeName = 'Padeharang Copy Center';
-  String _storeAddress = 'Jl. Contoh No. 1 Pontianak';
-  String _storePhone = '0812-xxxx-xxxx';
-  String _storeLogoPath = '';
+  // String _storeName = 'Padeharang Copy Center';
+  // String _storeAddress = 'Jl. Contoh No. 1 Pontianak';
+  // String _storePhone = '0812-xxxx-xxxx';
+  // String _storeLogoPath = '';
 
-  String _currencySymbol = 'Rp';
-  String _dateFormat = 'DD MMM YYYY';
-  String _timeFormat = '24h';
-  bool _showPeriodComparison = true;
+  // String _currencySymbol = 'Rp';
+  // String _dateFormat = 'DD MMM YYYY';
+  // String _timeFormat = '24h';
+  // bool _showPeriodComparison = true;
 
-  int _lowStockThreshold = 5;
+  // int _lowStockThreshold = 5;
+  // bool _appLockEnabled = false;
+  // int _appLockTimeoutMins = 15;
+
+  // bool _notifLowStock = true;
+  // bool _notifOutOfStock = true;
+  // bool _notifBackupFailed = true;
+  // bool _notifClosingReminder = true;
+  // String _notifClosingTime = '20:00';
+
+  // int _backupFrequency = 2;
+  // String _backupTime1 = '08:00';
+  // String _backupTime2 = '20:00';
+  // String _googleAccountEmail = '';
+  // String _googleAccountName = '';
+
+  // ==========================================
+  // 1. STATE / VARIABEL PENGATURAN
+  // ==========================================
+  String _storeName = 'Error: store_name';
+  String _storeAddress = 'Error: store_address';
+  String _storePhone = 'Error: store_phone';
+  String _storeLogoPath = 'Error: store_logo_path';
+
+  String _currencySymbol = 'Error: currency';
+  String _dateFormat = 'Error: date_format';
+  String _timeFormat = 'Error: time_format';
+  bool _showPeriodComparison = false; // bool default false, jadi aman
+
+  int _lowStockThreshold = -1; // -1 menandakan belum termuat
   bool _appLockEnabled = false;
-  int _appLockTimeoutMins = 15;
+  int _appLockTimeoutMins = -1;
 
-  bool _notifLowStock = true;
-  bool _notifOutOfStock = true;
-  bool _notifBackupFailed = true;
-  bool _notifClosingReminder = true;
-  String _notifClosingTime = '20:00';
+  bool _notifLowStock = false;
+  bool _notifOutOfStock = false;
+  bool _notifBackupFailed = false;
+  bool _notifClosingReminder = false;
+  String _notifClosingTime = 'Error: closing_time';
 
-  int _backupFrequency = 2;
-  String _backupTime1 = '08:00';
-  String _backupTime2 = '20:00';
-  String _googleAccountEmail = '';
-  String _googleAccountName = '';
+  int _backupFrequency = -1;
+  String _backupTime1 = 'Error: backup_time1';
+  String _backupTime2 = 'Error: backup_time2';
+  String _googleAccountEmail = 'Error: google_email';
+  String _googleAccountName = 'Error: google_name';
+
+  String _defaultPaymentMethod = 'Error: default_payment_method';
+  List<Map<String, dynamic>> _activePaymentMethods = [];
 
   // ==========================================
   // 2. GETTERS
@@ -65,6 +98,16 @@ class AppSettingController extends ChangeNotifier {
   String get backupTime2 => _backupTime2;
   String get googleAccountEmail => _googleAccountEmail;
   String get googleAccountName => _googleAccountName;
+
+  String get defaultPaymentMethod => _defaultPaymentMethod;
+  List<Map<String, dynamic>> get activePaymentMethods => _activePaymentMethods;
+  String get defaultPaymentMethodName {
+    final found = _activePaymentMethods.firstWhere(
+      (item) => item['id'] == _defaultPaymentMethod,
+      orElse: () => {'name': _defaultPaymentMethod.toUpperCase()},
+    );
+    return found['name'].toString();
+  }
 
   // ==========================================
   // 3. LOAD DATA FROM DATABASE
@@ -147,6 +190,11 @@ class AppSettingController extends ChangeNotifier {
           await dbHelper.setting.get('google_account_email') ?? ''; // ← berubah
       _googleAccountName =
           await dbHelper.setting.get('google_account_name') ?? ''; // ← berubah
+
+      _defaultPaymentMethod =
+          await dbHelper.setting.get('default_payment_method') ?? 'cash';
+
+      await fetchActivePaymentMethods();
 
       // Sinkronkan jadwal OS dengan database
       await _sinkronkanJadwalReminder();
@@ -321,4 +369,15 @@ class AppSettingController extends ChangeNotifier {
   bool get canShowOutOfStockNotification => _notifOutOfStock;
   bool get canShowBackupFailedNotification => _notifBackupFailed;
   bool get isClosingReminderActive => _notifClosingReminder;
+
+  Future<void> updateDefaultPaymentMethod(String methodId) async {
+    _defaultPaymentMethod = methodId;
+    notifyListeners();
+    await _updateSettingValue('default_payment_method', methodId);
+  }
+
+  Future<void> fetchActivePaymentMethods() async {
+    _activePaymentMethods = await SettingQueries().getActivePaymentMethods();
+    notifyListeners();
+  }
 }

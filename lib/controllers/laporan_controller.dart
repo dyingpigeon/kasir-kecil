@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+
 import 'package:kasir_kecil/database/database_helper.dart';
 
 // =======================================================================
@@ -16,6 +18,21 @@ class PeriodRange {
 
   PeriodRange({required this.dari, required this.sampai, required this.tipe});
 
+  // String get labelDisplay {
+  //   switch (tipe) {
+  //     case PeriodFilter.hariIni:
+  //       return 'Hari ini';
+  //     case PeriodFilter.kemarin:
+  //       return 'Kemarin';
+  //     case PeriodFilter.bulanan:
+  //       return '${_bulanStr(dari.month)} ${dari.year}';
+  //     case PeriodFilter.tahunan:
+  //       return '${dari.year}';
+  //     case PeriodFilter.custom:
+  //       return '${_fmt(dari)} – ${_fmt(sampai)}';
+  //   }
+  // }
+
   String get labelDisplay {
     switch (tipe) {
       case PeriodFilter.hariIni:
@@ -27,6 +44,12 @@ class PeriodRange {
       case PeriodFilter.tahunan:
         return '${dari.year}';
       case PeriodFilter.custom:
+        // 🟢 PERUBAHAN: Jika tanggal awal & akhir sama, tampilkan satu tanggal saja
+        if (dari.year == sampai.year &&
+            dari.month == sampai.month &&
+            dari.day == sampai.day) {
+          return _fmt(dari);
+        }
         return '${_fmt(dari)} – ${_fmt(sampai)}';
     }
   }
@@ -102,6 +125,13 @@ class LaporanController extends ChangeNotifier {
   List<Map<String, dynamic>> _auditItems = [];
   List<Map<String, dynamic>> _riwayatAudit = [];
 
+  List<Map<String, dynamic>> _peakHoursData = [];
+  List<Map<String, dynamic>> _lowStockProducts = [];
+
+  List<Map<String, dynamic>> _dailySummaries = [];
+
+  List<Map<String, dynamic>> _monthlySummaries = [];
+
   // =======================================================================
   // 2. PUBLIC GETTERS (READ-ONLY)
   // =======================================================================
@@ -133,6 +163,17 @@ class LaporanController extends ChangeNotifier {
   List<Map<String, dynamic>> get auditItems => List.unmodifiable(_auditItems);
   List<Map<String, dynamic>> get riwayatAudit =>
       List.unmodifiable(_riwayatAudit);
+
+  List<Map<String, dynamic>> get peakHoursData =>
+      List.unmodifiable(_peakHoursData);
+  List<Map<String, dynamic>> get lowStockProducts =>
+      List.unmodifiable(_lowStockProducts);
+
+  List<Map<String, dynamic>> get dailySummaries =>
+      List.unmodifiable(_dailySummaries);
+
+  List<Map<String, dynamic>> get monthlySummaries =>
+      List.unmodifiable(_monthlySummaries);
 
   // =======================================================================
   // 3. COMPUTED STATE (LOGICAL GETTERS)
@@ -218,6 +259,31 @@ class LaporanController extends ChangeNotifier {
     await setPeriod(PeriodFilter.tahunan, tahun: tahunBaru);
   }
 
+  // =======================================================================
+  // 🟢 FUNGSI BARU UNTUK NAVIGASI VIA PICKER (UX UPDATE)
+  // =======================================================================
+
+  /// Mengatur laporan untuk satu hari spesifik dari DatePicker
+  Future<void> setHarianSpesifik(DateTime tanggal) async {
+    _activePeriod = PeriodRange(
+      dari: DateTime(tanggal.year, tanggal.month, tanggal.day, 0, 0, 0),
+      sampai: DateTime(tanggal.year, tanggal.month, tanggal.day, 23, 59, 59),
+      // Kita set tipenya custom agar labelDisplay merender tanggalnya, bukan teks "Hari Ini"
+      tipe: PeriodFilter.custom,
+    );
+    await _loadSemuaData();
+  }
+
+  /// Mengatur laporan bulanan langsung ke bulan & tahun pilihan pengguna
+  Future<void> setBulananSpesifik(int tahun, int bulan) async {
+    await setPeriod(PeriodFilter.bulanan, tahun: tahun, bulan: bulan);
+  }
+
+  /// Mengatur laporan tahunan langsung ke tahun pilihan pengguna
+  Future<void> setTahunanSpesifik(int tahun) async {
+    await setPeriod(PeriodFilter.tahunan, tahun: tahun);
+  }
+
   void setCustomDari(DateTime tanggal) {
     _customDari = tanggal;
     _customSampai = null;
@@ -276,6 +342,44 @@ class LaporanController extends ChangeNotifier {
   // 5. INTERNAL DATA LOADERS
   // =======================================================================
 
+  // Future<void> _loadSemuaData() async {
+  //   _isLoading = true;
+  //   _ringkasan = {};
+  //   _chartData = [];
+  //   _trendMarginData = [];
+  //   _transaksiList = [];
+  //   _topProdukList = [];
+  //   _peakHoursData = [];
+  //   _lowStockProducts = [];
+  //   _dailySummaries = [];
+  //   _txOffset = 0;
+  //   notifyListeners();
+
+  //   try {
+  //     // KUNCI: Cek status tutup buku HARUS dilakukan pertama kali
+  //     await _cekStatusTutupBuku();
+
+  //     // Setelah tahu apakah bulan ini arsip atau bukan, baru load datanya
+  //     await Future.wait([
+  //       _loadRingkasan(),
+  //       _loadChartData(),
+  //       _loadTrendMargin(),
+  //       _loadTopProduk(),
+  //       _loadPeakHours(),
+  //       _loadLowStock(),
+  //       _loadDailySummaries(),
+  //       _loadTransaksi(reset: true),
+  //     ]);
+  //   } catch (e, stacktrace) {
+  //     // 🟢 Jika ada error SQL, akan muncul di log dan tidak bikin infinite loading
+  //     debugPrint("❌ ERROR LOAD LAPORAN: $e");
+  //     debugPrint(stacktrace.toString());
+  //   } finally {
+  //     // 🟢 Pastikan loading berhenti apa pun yang terjadi
+  //     _isLoading = false;
+  //     notifyListeners();
+  //   }
+  // }
   Future<void> _loadSemuaData() async {
     _isLoading = true;
     _ringkasan = {};
@@ -283,25 +387,81 @@ class LaporanController extends ChangeNotifier {
     _trendMarginData = [];
     _transaksiList = [];
     _topProdukList = [];
+    _peakHoursData = [];
+    _lowStockProducts = [];
+    _dailySummaries = [];
+    _monthlySummaries = []; // 🟢 Reset state bulanan
     _txOffset = 0;
     notifyListeners();
 
-    await Future.wait([
-      _loadRingkasan(),
-      _loadChartData(),
-      _loadTrendMargin(),
-      _loadTopProduk(),
-      _loadTransaksi(reset: true),
-      _cekStatusTutupBuku(),
-    ]);
+    try {
+      // KUNCI: Cek status tutup buku HARUS dilakukan pertama kali
+      await _cekStatusTutupBuku();
 
-    _isLoading = false;
-    notifyListeners();
+      // Setelah tahu apakah bulan ini arsip atau bukan, baru load datanya
+      await Future.wait([
+        _loadRingkasan(),
+        _loadChartData(),
+        _loadTrendMargin(),
+        _loadTopProduk(),
+        _loadPeakHours(),
+        _loadLowStock(),
+        // 🟢 Panggil kueri sesuai dengan tipe periode aktif
+        _activePeriod.isTahunan
+            ? _loadYearlySummaries()
+            : _loadDailySummaries(),
+        _loadTransaksi(reset: true),
+      ]);
+    } catch (e, stacktrace) {
+      debugPrint("❌ ERROR LOAD LAPORAN: $e");
+      debugPrint(stacktrace.toString());
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
+
+  // Future<void> _loadRingkasan() async {
+  //   final laporan = DatabaseHelperNew.instance.laporan;
+
+  //   _ringkasan = await laporan.getRingkasan(
+  //     dari: _activePeriod.dari,
+  //     sampai: _activePeriod.sampai,
+  //     isPeriodClosed: _isPeriodClosed,
+  //     closingData: _closingData,
+  //   );
+
+  //   // Ambil perbandingan omzet periode sebelumnya jika diaktifkan
+  //   final settingValue = await DatabaseHelperNew.instance.setting.get(
+  //     'show_period_comparison',
+  //   );
+  //   if (settingValue == '1') {
+  //     final prevOmzet = await laporan.getOmzetPeriodeSebelumnya(
+  //       isBulanan: _activePeriod.isBulanan,
+  //       isHarian: _activePeriod.isHarian,
+  //       dari: _activePeriod.dari,
+  //     );
+  //     _ringkasan['prev_omzet'] = prevOmzet;
+  //     _ringkasan['show_comparison'] = true;
+  //   } else {
+  //     _ringkasan['prev_omzet'] = 0;
+  //     _ringkasan['show_comparison'] = false;
+  //   }
+  // }
 
   Future<void> _loadRingkasan() async {
     final laporan = DatabaseHelperNew.instance.laporan;
 
+    // 🟢 Cabang Khusus Tahunan
+    if (_activePeriod.isTahunan) {
+      _ringkasan = await laporan.getYearlyRingkasan(_activePeriod.dari.year);
+      _ringkasan['prev_omzet'] =
+          0; // Matikan perbandingan untuk tahunan sementara
+      _ringkasan['show_comparison'] = false;
+      return; // Berhenti di sini
+    }
+
+    // --- Kueri Harian / Bulanan Asli ---
     _ringkasan = await laporan.getRingkasan(
       dari: _activePeriod.dari,
       sampai: _activePeriod.sampai,
@@ -309,7 +469,6 @@ class LaporanController extends ChangeNotifier {
       closingData: _closingData,
     );
 
-    // Ambil perbandingan omzet periode sebelumnya jika diaktifkan
     final settingValue = await DatabaseHelperNew.instance.setting.get(
       'show_period_comparison',
     );
@@ -352,11 +511,48 @@ class LaporanController extends ChangeNotifier {
     }).toList();
   }
 
+  // Future<void> _loadTopProduk() async {
+  //   _topProdukList = await DatabaseHelperNew.instance.laporan.getTopProduk(
+  //     dari: _activePeriod.dari,
+  //     sampai: _activePeriod.sampai,
+  //   );
+  // }
+
   Future<void> _loadTopProduk() async {
     _topProdukList = await DatabaseHelperNew.instance.laporan.getTopProduk(
       dari: _activePeriod.dari,
       sampai: _activePeriod.sampai,
+      isPeriodClosed: _isPeriodClosed, // 🟢 Kirim status
+      closingData: _closingData, // 🟢 Kirim data arsip
     );
+  }
+
+  // 🟢 Fungsi baru untuk grafik harian
+  Future<void> _loadDailySummaries() async {
+    _dailySummaries = await DatabaseHelperNew.instance.laporan.getDailySummary(
+      dari: _activePeriod.dari,
+      sampai: _activePeriod.sampai,
+      isPeriodClosed: _isPeriodClosed,
+      closingData: _closingData,
+    );
+  }
+
+  // 🟢 Fungsi baru untuk memuat grafik 12 bulan
+  Future<void> _loadYearlySummaries() async {
+    _monthlySummaries = await DatabaseHelperNew.instance.laporan
+        .getYearlyMonthlySummaries(_activePeriod.dari.year);
+  }
+
+  Future<void> _loadPeakHours() async {
+    _peakHoursData = await DatabaseHelperNew.instance.laporan.getPeakHours(
+      dari: _activePeriod.dari,
+      sampai: _activePeriod.sampai,
+    );
+  }
+
+  Future<void> _loadLowStock() async {
+    _lowStockProducts = await DatabaseHelperNew.instance.laporan
+        .getLowStockProducts();
   }
 
   Future<void> _cekStatusTutupBuku() async {
@@ -482,13 +678,23 @@ class LaporanController extends ChangeNotifier {
     try {
       final laporan = DatabaseHelperNew.instance.laporan;
       final stokSnapshot = await laporan.buildStokSnapshot();
+
+      // 🟢 Buat Snapshot JSON Permanen
+      final summaryMap = {
+        'top_products': _topProdukList,
+        'daily_summaries': _dailySummaries,
+      };
+      final summaryJson = jsonEncode(summaryMap);
+
       await laporan.insertClosing(
         year: _activePeriod.dari.year,
         month: _activePeriod.dari.month,
         ringkasan: _ringkasan,
         stockSnapshotJson: stokSnapshot,
+        summaryJson: summaryJson, // 🟢 Kirim snapshot ke DB
       );
 
+      // Refresh status agar UI langsung berubah menjadi (SUDAH DITUTUP)
       await _cekStatusTutupBuku();
       _isLoading = false;
       notifyListeners();
@@ -714,16 +920,69 @@ _Dikirim dari Kasir Digital Padeharang_''';
 
   /// Mengambil semua transaksi tanpa terpotong paginasi khusus untuk keperluan Ekspor.
   /// Tetap menghormati filter (Sukses/Void) dan pencarian yang sedang aktif.
+  // Future<List<Map<String, dynamic>>> getFullTransaksiForExport() async {
+  //   // Kita gunakan method getTransaksiPage yang sudah ada, tapi limitnya dibikin sangat besar
+  //   final result = await DatabaseHelperNew.instance.laporan.getTransaksiPage(
+  //     dari: _activePeriod.dari,
+  //     sampai: _activePeriod.sampai,
+  //     filter: _transaksiFilter,
+  //     search: _transaksiSearch,
+  //     limit: 999999, // Bypass limit
+  //     offset: 0,
+  //   );
+  //   return result;
+  // }
+
+  // =======================================================================
+  // 11. EXPORT UTILITIES (AMBIL FULL DATA & METADATA)
+  // =======================================================================
+
+  /// Mengumpulkan metadata resmi untuk Header Dokumen Ekspor (PDF/Excel)
+  Future<Map<String, dynamic>> getExportMetadata() async {
+    final now = DateTime.now();
+
+    // Format Waktu: DD/MM/YYYY HH:mm
+    final waktuCetak =
+        '${now.day.toString().padLeft(2, '0')}/'
+        '${now.month.toString().padLeft(2, '0')}/${now.year} '
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    final statusLabel = _isPeriodClosed
+        ? 'ARSIP FINAL (Telah Tutup Buku)'
+        : 'DRAFT (Berjalan / Belum Tutup Buku)';
+
+    final storeSettings = await DatabaseHelperNew.instance.laporan
+        .getStoreSettings();
+
+    return {
+      'periode': _activePeriod.labelDisplay,
+      'waktu_cetak': waktuCetak,
+      'status_dokumen': statusLabel,
+      'is_closed': _isPeriodClosed,
+      'store_name': storeSettings['store_name'],
+      'store_address': storeSettings['store_address'],
+      'store_phone': storeSettings['store_phone'],
+    };
+  }
+
+  /// Mengambil data Transaksi BERSERTA item barangnya (Nested) untuk PDF & XLSX
   Future<List<Map<String, dynamic>>> getFullTransaksiForExport() async {
-    // Kita gunakan method getTransaksiPage yang sudah ada, tapi limitnya dibikin sangat besar
-    final result = await DatabaseHelperNew.instance.laporan.getTransaksiPage(
+    String? statusFilter;
+    if (_transaksiFilter == 'Lunas') statusFilter = 'completed';
+    if (_transaksiFilter == 'Void') statusFilter = 'voided';
+
+    return await DatabaseHelperNew.instance.laporan.getFullTransactionData(
       dari: _activePeriod.dari,
       sampai: _activePeriod.sampai,
-      filter: _transaksiFilter,
-      search: _transaksiSearch,
-      limit: 999999, // Bypass limit
-      offset: 0,
+      statusFilter: statusFilter,
     );
-    return result;
+  }
+
+  /// Mengambil data Transaksi secara FLAT khusus untuk CSV Raw Data
+  Future<List<Map<String, dynamic>>> getFlatTransaksiForCsv() async {
+    return await DatabaseHelperNew.instance.laporan.exportTransaksiFlat(
+      dari: _activePeriod.dari,
+      sampai: _activePeriod.sampai,
+    );
   }
 }

@@ -602,6 +602,12 @@ class KasirController extends ChangeNotifier {
   bool get hasLowStockAlert => _lowStockAlert.isNotEmpty;
   bool get isKeranjangKosong => _keranjang.isEmpty;
 
+  String _selectedPaymentMethod = 'cash';
+  List<Map<String, dynamic>> _paymentMethods = [];
+
+  String get selectedPaymentMethod => _selectedPaymentMethod;
+  List<Map<String, dynamic>> get paymentMethods => _paymentMethods;
+
   // =======================================================================
   // 2. COMPUTED STATE (GETTERS BERBASIS LOGIKA)
   // =======================================================================
@@ -635,6 +641,23 @@ class KasirController extends ChangeNotifier {
   bool get isUangCukup =>
       (uangDiterimaDouble >= totalBelanja) && (totalBelanja > 0);
 
+  bool get isNonCash {
+    if (_paymentMethods.isEmpty) return false;
+    final method = _paymentMethods.firstWhere(
+      (m) => m['id'] == _selectedPaymentMethod,
+      orElse: () => {'type': 'cash'},
+    );
+    return method['type'] != 'cash';
+  }
+
+  String get selectedPaymentMethodName {
+    if (_paymentMethods.isEmpty) return _selectedPaymentMethod.toUpperCase();
+    final method = _paymentMethods.firstWhere(
+      (m) => m['id'] == _selectedPaymentMethod,
+      orElse: () => {'name': _selectedPaymentMethod.toUpperCase()},
+    );
+    return method['name'] as String;
+  }
   // =======================================================================
   // 3. MANAJEMEN KERANJANG BELANJA
   // =======================================================================
@@ -822,9 +845,36 @@ class KasirController extends ChangeNotifier {
   // 4. LAYAR PEMBAYARAN (KEYPAD NYATA)
   // =======================================================================
 
-  void initLayarPembayaran() {
+  // void initLayarPembayaran() {
+  //   _uangDiterimaInput = "0";
+  //   notifyListeners();
+  // }
+
+  void initLayarPembayaran({
+    required String defaultMethod,
+    required List<Map<String, dynamic>> activeMethods,
+  }) {
     _uangDiterimaInput = "0";
+    _paymentMethods = activeMethods;
+    _selectedPaymentMethod = defaultMethod;
+    _adjustUangDiterimaByMethod();
     notifyListeners();
+  }
+
+  // ── TAMBAHKAN 2 FUNGSI BARU INI ──
+  void updatePaymentMethod(String methodId) {
+    _selectedPaymentMethod = methodId;
+    _adjustUangDiterimaByMethod();
+    notifyListeners();
+  }
+
+  void _adjustUangDiterimaByMethod() {
+    // Jika non-tunai (QRIS/Transfer), uang yang diterima otomatis pas sesuai tagihan
+    if (isNonCash) {
+      quickFillUangPas();
+    } else {
+      _uangDiterimaInput = "0";
+    }
   }
 
   void updateUangDiterima(String key) {
@@ -883,6 +933,7 @@ class KasirController extends ChangeNotifier {
           uangDiterimaDouble,
           kembalian,
           invoiceNumber,
+          _selectedPaymentMethod,
         );
 
     if (result != null) {
