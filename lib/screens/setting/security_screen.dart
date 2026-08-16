@@ -1,6 +1,8 @@
 // lib/screens/setting/security_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import 'package:kasir_kecil/services/local/pin_service.dart';
 import 'package:kasir_kecil/controllers/security_controller.dart';
 import 'package:kasir_kecil/utils/auth_helper.dart';
@@ -18,7 +20,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = SecurityController();
+    _controller = context.read<SecurityController>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.loadData();
     });
@@ -26,7 +28,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    // _controller.dispose();
     super.dispose();
   }
 

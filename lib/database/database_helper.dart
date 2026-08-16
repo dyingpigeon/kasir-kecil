@@ -1422,13 +1422,15 @@
 
 import 'package:kasir_kecil/database/queries/audit_queries.dart';
 import 'package:kasir_kecil/database/queries/image_queries.dart';
+import 'package:kasir_kecil/database/queries/session_queries.dart'; // ← tambah
+import 'package:kasir_kecil/database/queries/shift_queries.dart';
 
 import 'queries/product_queries.dart';
 import 'queries/transaction_queries.dart';
 import 'queries/setting_queries.dart';
 import 'queries/security_queries.dart';
-import 'queries/notification_queries.dart'; // ← tambah
-import 'queries/backup_queries.dart'; // ← tambah
+import 'queries/notification_queries.dart';
+import 'queries/backup_queries.dart';
 import 'queries/laporan_queries.dart';
 
 class DatabaseHelperNew {
@@ -1439,9 +1441,11 @@ class DatabaseHelperNew {
   final TransactionQueries transaction = TransactionQueries();
   final SettingQueries setting = SettingQueries();
   final SecurityQueries security = SecurityQueries();
-  final NotificationQueries notification = NotificationQueries(); // ← tambah
-  final BackupQueries backup = BackupQueries(); // ← tambah
+  final NotificationQueries notification = NotificationQueries();
+  final BackupQueries backup = BackupQueries();
   final LaporanQueries laporan = LaporanQueries();
   final AuditQueries audit = AuditQueries();
   final ImageQueries image = ImageQueries();
+  final SessionQueries session = SessionQueries(); // ← tambah
+  final ShiftQueries shift = ShiftQueries();
 }

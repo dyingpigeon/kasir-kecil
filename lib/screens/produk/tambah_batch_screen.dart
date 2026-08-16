@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/produk_controller.dart';
-import 'package:kasir_kecil/controllers/foto_nota_controller.dart';
+import 'package:kasir_kecil/controllers/foto_controller.dart';
 
 import 'dart:io';
 import 'package:kasir_kecil/utils/image_picker_util.dart';
@@ -12,7 +12,7 @@ class TambahBatchScreen extends StatefulWidget {
   final int currentStock;
   final int activeBatches;
   final dynamic lastModalPrice;
-  final double defaultSellPrice;
+  final int defaultSellPrice;
   final String inventoryMethod; // 'fifo' atau 'fefo'
 
   const TambahBatchScreen({
@@ -22,7 +22,7 @@ class TambahBatchScreen extends StatefulWidget {
     required this.currentStock,
     required this.activeBatches,
     required this.lastModalPrice,
-    this.defaultSellPrice = 0.0,
+    this.defaultSellPrice = 0,
     this.inventoryMethod = 'fifo',
   });
 
@@ -32,7 +32,7 @@ class TambahBatchScreen extends StatefulWidget {
 
 class _TambahBatchScreenState extends State<TambahBatchScreen> {
   late final ProdukController _controller;
-  late final FotoNotaController _fotoNotaController;
+  late final FotoController _fotoNotaController;
 
   final TextEditingController _jumlahController = TextEditingController();
   final TextEditingController _modalController = TextEditingController();
@@ -55,7 +55,7 @@ class _TambahBatchScreenState extends State<TambahBatchScreen> {
     _controller = context.read<ProdukController>();
     _totalStockPreview = widget.currentStock;
 
-    _fotoNotaController = FotoNotaController();
+    _fotoNotaController = FotoController();
 
     // 1. Inisialisasi Tanggal Masuk ke Hari Ini (Format ISO YYYY-MM-DD untuk DB)
     final now = DateTime.now();

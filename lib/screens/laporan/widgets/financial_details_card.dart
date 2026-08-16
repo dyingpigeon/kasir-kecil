@@ -19,7 +19,7 @@ class FinancialDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -37,10 +37,24 @@ class FinancialDetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FinRow(label: "Omzet produk", value: omzet, colorScheme: colorScheme),
-          _FinRow(label: "HPP (FIFO)", value: "−$hpp", isGrey: true, colorScheme: colorScheme),
+          _FinRow(
+            label: "Omzet produk",
+            value: omzet,
+            colorScheme: colorScheme,
+          ),
+          _FinRow(
+            label: "HPP (FIFO)",
+            value: "−$hpp",
+            isGrey: true,
+            colorScheme: colorScheme,
+          ),
           const SizedBox(height: 8),
-          _FinRow(label: "Laba kotor", value: labaKotor, isBold: true, colorScheme: colorScheme),
+          _FinRow(
+            label: "Laba kotor",
+            value: labaKotor,
+            isBold: true,
+            colorScheme: colorScheme,
+          ),
           _FinRow(
             label: "Beban kerugian",
             value: "−$beban",
@@ -82,12 +96,14 @@ class _FinRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelColor = isGrey ? colorScheme.onSurfaceVariant : colorScheme.onSurface;
+    final labelColor = isGrey
+        ? colorScheme.onSurfaceVariant
+        : colorScheme.onSurface;
     Color actualValueColor = colorScheme.onSurface;
     if (valueColor != null) {
       actualValueColor = valueColor!;
     } else if (isSuccess) {
-      actualValueColor = Colors.green; 
+      actualValueColor = Colors.green;
     }
 
     return Padding(

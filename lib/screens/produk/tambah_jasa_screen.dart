@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:kasir_kecil/screens/produk/produk_list_screen.dart';
+import 'package:kasir_kecil/controllers/produk_controller.dart';
 
 class TambahJasaScreen extends StatefulWidget {
   const TambahJasaScreen({super.key});
@@ -11,6 +14,8 @@ class _TambahJasaScreenState extends State<TambahJasaScreen> {
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _hargaController = TextEditingController();
   final TextEditingController _catatanController = TextEditingController();
+
+  bool _isSubmitting = false;
 
   final List<String> _contohJasa = [
     "Fotokopi A4",
@@ -25,6 +30,115 @@ class _TambahJasaScreenState extends State<TambahJasaScreen> {
     _hargaController.dispose();
     _catatanController.dispose();
     super.dispose();
+  }
+
+  // Future<void> _simpanJasa() async {
+  //   final nama = _namaController.text.trim();
+  //   final hargaText = _hargaController.text.trim();
+  //   final catatan = _catatanController.text.trim();
+
+  //   // 1. Validasi Input
+  //   if (nama.isEmpty) {
+  //     _showSnackBar("Nama layanan jasa wajib diisi!", isError: true);
+  //     return;
+  //   }
+
+  //   if (hargaText.isEmpty) {
+  //     _showSnackBar("Harga jual wajib diisi!", isError: true);
+  //     return;
+  //   }
+
+  //   final double? harga = double.tryParse(hargaText);
+  //   if (harga == null || harga < 0) {
+  //     _showSnackBar("Format harga tidak valid!", isError: true);
+  //     return;
+  //   }
+
+  //   setState(() => _isSubmitting = true);
+
+  //   try {
+  //     // 2. Panggil method dari ProdukController
+  //     await context.read<ProdukController>().tambahLayananJasa(
+  //       name: nama,
+  //       sellPrice: harga,
+  //       catatanOpsional: catatan.isNotEmpty ? catatan : null,
+  //     );
+
+  //     if (!mounted) return;
+
+  //     _showSnackBar("Berhasil menambahkan layanan jasa!");
+  //     Navigator.pop(context); // Kembali ke halaman katalog/kasir
+  //   } catch (e) {
+  //     if (!mounted) return;
+  //     _showSnackBar("Gagal menyimpan: $e", isError: true);
+  //   } finally {
+  //     if (mounted) {
+  //       setState(() => _isSubmitting = false);
+  //     }
+  //   }
+  // }
+
+  Future<void> _simpanJasa() async {
+    final nama = _namaController.text.trim();
+    final hargaText = _hargaController.text.trim();
+    final catatan = _catatanController.text.trim();
+
+    // 1. Validasi Input
+    if (nama.isEmpty) {
+      _showSnackBar("Nama layanan jasa wajib diisi!", isError: true);
+      return;
+    }
+
+    if (hargaText.isEmpty) {
+      _showSnackBar("Harga jual wajib diisi!", isError: true);
+      return;
+    }
+
+    final double? harga = double.tryParse(hargaText);
+    if (harga == null || harga < 0) {
+      _showSnackBar("Format harga tidak valid!", isError: true);
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      // 2. Simpan via Controller
+      await context.read<ProdukController>().tambahLayananJasa(
+        name: nama,
+        sellPrice: harga,
+        catatanOpsional: catatan.isNotEmpty ? catatan : null,
+      );
+
+      if (!mounted) return;
+
+      _showSnackBar("Berhasil menambahkan layanan jasa!");
+
+      // 💡 3. GANTI NAVIGATOR POP DENGAN PUSH REPLACEMENT
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              const ProdukListScreen(), // Sesuaikan nama kelas screen Anda
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar("Gagal menyimpan: $e", isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red : Colors.green,
+      ),
+    );
   }
 
   @override
@@ -136,7 +250,7 @@ class _TambahJasaScreenState extends State<TambahJasaScreen> {
                         const SizedBox(height: 4),
                         _buildTextField(
                           controller: _hargaController,
-                          hint: "Rp 0",
+                          hint: "0",
                           keyboardType: TextInputType.number,
                           colorScheme: colorScheme,
                         ),
@@ -234,22 +348,35 @@ class _TambahJasaScreenState extends State<TambahJasaScreen> {
               bottom: 16.0,
               top: 8.0,
             ),
-            child: ElevatedButton(
-              onPressed: () {
-                // TODO: Validasi & simpan data layanan jasa ke DB/Controller
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _simpanJasa,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  elevation: 0,
                 ),
-                elevation: 0,
-              ),
-              child: const Text(
-                "Simpan layanan jasa",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                child: _isSubmitting
+                    ? SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Text(
+                        "Simpan layanan jasa",
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ),

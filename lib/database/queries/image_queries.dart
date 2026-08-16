@@ -22,6 +22,20 @@ class ImageQueries {
     );
   }
 
+  Future<void> updatePaymentMethodPhoto(
+    String methodId,
+    String? photoPath,
+  ) async {
+    final db = await DatabaseCore.instance.database;
+
+    await db.update(
+      'payment_methods',
+      {'photo': photoPath},
+      where: 'id = ?',
+      whereArgs: [methodId],
+    );
+  }
+
   // Tambahan: method static lain jika diperlukan, misal get photo
   Future<String?> getReceiptPhoto(int batchId) async {
     final db = await DatabaseCore.instance.database;

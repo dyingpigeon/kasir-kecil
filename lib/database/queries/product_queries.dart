@@ -540,6 +540,25 @@ class ProductQueries {
     final database = await db;
 
     // db.insert mengembalikan INTEGER (PRIMARY KEY AUTOINCREMENT) dari baris baru
+    String formattedReceivedAt;
+    if (tanggalMasuk != null && tanggalMasuk.isNotEmpty) {
+      if (tanggalMasuk.length == 10) {
+        // Jika dari UI cuma kirim 'YYYY-MM-DD', gabungkan dengan Jam & Menit saat ini!
+        final now = DateTime.now();
+        final timePart =
+            "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
+        formattedReceivedAt = "$tanggalMasuk $timePart";
+      } else {
+        formattedReceivedAt = tanggalMasuk;
+      }
+    } else {
+      // Pakai format lokal standar MySQL/SQLite YYYY-MM-DD HH:mm:ss
+      final now = DateTime.now().toLocal();
+      formattedReceivedAt =
+          "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
+    }
+
+    // Gunakan formattedReceivedAt
     final int newId = await database.insert('stock_batches', {
       'product_id': productId,
       'purchase_price': hargaModal.toInt(),
@@ -547,11 +566,11 @@ class ProductQueries {
       'qty_remaining': qtyMasuk.toInt(),
       'sell_price': sellPriceOverride?.toInt(),
       'barcode_at_batch': barcodeFisik,
-      'received_at': tanggalMasuk ?? DateTime.now().toIso8601String(),
+      'received_at': formattedReceivedAt, // <-- PENTING!
       'note': catatanFaktur,
       'expired_at': expiredAt,
-      'created_at': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toLocal().toString(),
+      'updated_at': DateTime.now().toLocal().toString(),
     });
 
     return newId;

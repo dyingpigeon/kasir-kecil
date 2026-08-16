@@ -63,20 +63,25 @@ class ProdukController extends ChangeNotifier {
       List.unmodifiable(_activeAuditItems);
   Map<String, dynamic>? get currentAuditItem => _currentAuditItem;
 
+  /// Mengembalikan seluruh katalog produk tanpa filter (Read-Only)
+  List<Map<String, dynamic>> get katalogProduk =>
+      List.unmodifiable(_katalogProduk);
+
   // =======================================================================
   // 3. COMPUTED STATE (GETTERS BERBASIS LOGIKA)
   // =======================================================================
 
   List<Map<String, dynamic>> get filteredKatalog {
-    return _katalogProduk.where((produk) {
+    final filteredList = _katalogProduk.where((produk) {
       bool passFilter = true;
       if (_selectedFilter == "Habis") {
-        passFilter = produk['type'] == 'physical' && produk['stock_qty'] <= 0;
+        passFilter =
+            produk['type'] == 'physical' && (produk['stock_qty'] ?? 0) <= 0;
       } else if (_selectedFilter == "Stok Rendah") {
         passFilter =
             produk['type'] == 'physical' &&
-            produk['stock_qty'] > 0 &&
-            produk['stock_qty'] <= _lowStockThreshold;
+            (produk['stock_qty'] ?? 0) > 0 &&
+            (produk['stock_qty'] ?? 0) <= _lowStockThreshold;
       } else if (_selectedFilter == "Jasa") {
         passFilter = produk['type'] == 'service';
       } else if (_selectedFilter == "FMCG") {
@@ -95,6 +100,25 @@ class ProdukController extends ChangeNotifier {
 
       return passFilter && passSearch;
     }).toList();
+
+    // 🟢 PENGURUTAN (SORTING)
+    filteredList.sort((a, b) {
+      final bool aIsHabis =
+          a['type'] == 'physical' && (a['stock_qty'] ?? 0) <= 0;
+      final bool bIsHabis =
+          b['type'] == 'physical' && (b['stock_qty'] ?? 0) <= 0;
+
+      // 1. Jika salah satu habis, taruh yang habis di posisi lebih bawah
+      if (aIsHabis && !bIsHabis) return 1; // a pindah ke bawah
+      if (!aIsHabis && bIsHabis) return -1; // b pindah ke bawah
+
+      // 2. Jika sama-sama ada stok atau sama-sama habis, urutkan berdasarkan Nama A-Z (Case Insensitive)
+      final String nameA = (a['name'] ?? "").toString().toLowerCase();
+      final String nameB = (b['name'] ?? "").toString().toLowerCase();
+      return nameA.compareTo(nameB);
+    });
+
+    return filteredList;
   }
 
   bool get hasRedDotAlert {

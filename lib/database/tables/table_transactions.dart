@@ -5,8 +5,11 @@ class TableTransactions {
     await db.execute("""
       CREATE TABLE transactions (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id  INTEGER  REFERENCES daily_sessions (id) ON DELETE SET NULL,
+        is_locked   INTEGER  NOT NULL DEFAULT 0 CHECK (is_locked IN (0, 1)),
         invoice_number TEXT    NOT NULL UNIQUE,
         total_amount   INTEGER NOT NULL DEFAULT 0,
+        payment_method_id TEXT NOT NULL DEFAULT 'cash',
         amount_paid    INTEGER NOT NULL DEFAULT 0,
         change_amount  INTEGER NOT NULL DEFAULT 0,
         total_hpp      INTEGER NOT NULL DEFAULT 0,
@@ -28,6 +31,9 @@ class TableTransactions {
     );
     await db.execute(
       "CREATE INDEX idx_transactions_invoice ON transactions (invoice_number)",
+    );
+    await db.execute(
+      "CREATE INDEX idx_transactions_payment ON transactions (payment_method_id)",
     );
   }
 }

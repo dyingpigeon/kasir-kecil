@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 // ==========================================
-// GRAFIK BATANG (BAR CHART)
+// GRAFIK BATANG (BAR CHART) - SCROLLABLE
 // ==========================================
 class BarChartWidget extends StatelessWidget {
   final String title;
@@ -22,13 +22,53 @@ class BarChartWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
+    // Buat item-item barnya terlebih dahulu
+    final barItems = List.generate(heights.length, (index) {
+      final isLast = index == heights.length - 1;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4.0), // Spasi antar bar
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Flexible(
+              child: Container(
+                width: barWidth,
+                height: heights[index] * 8.0,
+                decoration: BoxDecoration(
+                  color: isLast
+                      ? colorScheme.primary
+                      : colorScheme.surfaceContainerHighest,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: barWidth + 8,
+              child: Text(
+                labels[index],
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 10,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        // border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -49,41 +89,20 @@ class BarChartWidget extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+
+          // 🟢 Bungkus dengan SizedBox & SingleChildScrollView agar bisa digeser ke samping
           SizedBox(
-            height: 100,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(heights.length, (index) {
-                final isLast = index == heights.length - 1;
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: barWidth,
-                      height: heights[index] * 8.0,
-                      decoration: BoxDecoration(
-                        color: isLast
-                            ? colorScheme.primary
-                            : colorScheme.surfaceContainerHighest,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      labels[index],
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant, 
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                );
-              }),
+            height: 120, // Sedikit dinaikkan untuk keamanan label
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: barItems,
+              ),
             ),
           ),
+
           if (showLegend) ...[
             const SizedBox(height: 16),
             Row(
@@ -98,7 +117,7 @@ class BarChartWidget extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  "Omzet harian",
+                  "Periode lalu",
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 11,
@@ -116,7 +135,7 @@ class BarChartWidget extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  "Hari ini",
+                  "Periode aktif",
                   style: TextStyle(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 11,

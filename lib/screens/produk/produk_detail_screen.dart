@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:kasir_kecil/screens/produk/produk_edit_screen.dart';
 import 'package:kasir_kecil/screens/produk/tambah_batch_screen.dart';
@@ -37,6 +38,14 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  String _fmt(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
   }
 
   String _formatDateOnly(String rawDate) {
@@ -97,10 +106,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             product['inventory_method'] ?? "error";
         final String productBarcode = product['barcode'] ?? "-";
         final String unitStr = product['unit'] ?? "pcs";
-        final double defaultSellPriceDouble =
-            (product['sell_price'] as num?)?.toDouble() ?? 0.0;
-        final String sellPrice =
-            "Rp ${defaultSellPriceDouble.toStringAsFixed(0)}";
+        final int defaultSellPriceInt =
+            (product['sell_price'] as num?)?.toInt() ?? 0;
+        final String sellPrice = "Rp ${defaultSellPriceInt.toStringAsFixed(0)}";
         final bool isJasa = product['type'] == 'service';
 
         final List<Map<String, dynamic>> activeBatchesList =
@@ -114,21 +122,30 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               );
         final int activeBatchesCount = isJasa ? 0 : activeBatchesList.length;
 
-        final String activeModalPrice = activeBatchesList.isNotEmpty && !isJasa
-            ? "Rp ${activeBatchesList.first['purchase_price'] ?? '0'}"
-            : "Rp 0";
+        // 1. Ambil nilai modal batch pertama sebagai num/int mentah (Aman dari TypeError)
+        final int activeModalInt = (activeBatchesList.isNotEmpty && !isJasa)
+            ? ((activeBatchesList.first['purchase_price'] as num?)?.toInt() ??
+                  0)
+            : 0;
 
-        final double? activeBatchSellOverride =
-            activeBatchesList.isNotEmpty && !isJasa
-            ? (activeBatchesList.first['sell_price'] != null
-                  ? (activeBatchesList.first['sell_price'] as num).toDouble()
-                  : null)
+        // 2. Format ke String IDR di Screen menggunakan helper _fmt
+        final String activeModalPrice = _fmt(activeModalInt);
+
+        // 3. Ambil override harga jual batch sebagai int mentah
+        final int? activeBatchSellOverrideInt =
+            (activeBatchesList.isNotEmpty && !isJasa)
+            ? (activeBatchesList.first['sell_price'] as num?)?.toInt()
             : null;
 
-        final double effectiveSellPrice =
-            activeBatchSellOverride ?? defaultSellPriceDouble;
-        final String effectiveSellPriceStr =
-            "Rp ${effectiveSellPrice.toStringAsFixed(0)}";
+        // 4. Hitung harga jual efektif (int mentah)
+        // final int defaultSellPriceInt =
+        (product['sell_price'] as num?)?.toInt() ?? 0;
+        final int effectiveSellPriceInt =
+            activeBatchSellOverrideInt ?? defaultSellPriceInt;
+
+        // 5. Format harga jual ke String IDR
+        final String sellPriceStr = _fmt(defaultSellPriceInt);
+        final String effectiveSellPriceStr = _fmt(effectiveSellPriceInt);
 
         return Scaffold(
           appBar: AppBar(
@@ -173,216 +190,220 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
               ),
             ],
           ),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── KARTU RINGKASAN PRODUK ──────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: colorScheme.outline.withOpacity(0.2),
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── KARTU RINGKASAN PRODUK ──────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colorScheme.outline.withOpacity(0.2),
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        productName,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          productName,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "${product['vendor'] ?? 'Umum'} · ${product['category_name'] ?? 'Kategori Error cok'} · $unitStr · $productBarcode",
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
+                        const SizedBox(height: 4),
+                        Text(
+                          "${product['vendor'] ?? 'Umum'} · ${product['category_name'] ?? 'Kategori Error cok'} · $unitStr · $productBarcode",
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                      // Harga Modal vs Harga Jual
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isJasa
-                                      ? "Harga modal"
-                                      : "Harga modal (Aktif)",
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  activeModalPrice,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            height: 30,
-                            width: 1,
-                            color: colorScheme.outline.withOpacity(0.3),
-                            margin: const EdgeInsets.symmetric(horizontal: 12),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  activeBatchSellOverride != null
-                                      ? "Harga jual (batch ini)"
-                                      : "Harga jual",
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  effectiveSellPriceStr,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: activeBatchSellOverride != null
-                                        ? colorScheme.tertiary
-                                        : colorScheme.onSurface,
-                                  ),
-                                ),
-                                if (activeBatchSellOverride != null) ...[
-                                  const SizedBox(height: 2),
+                        // Harga Modal vs Harga Jual
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    "Default: $sellPrice",
+                                    isJasa
+                                        ? "Harga modal"
+                                        : "Harga modal (Aktif)",
                                     style: TextStyle(
-                                      fontSize: 10,
                                       color: colorScheme.onSurfaceVariant,
-                                      decoration: TextDecoration.lineThrough,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    activeModalPrice,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.primary,
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                            Container(
+                              height: 30,
+                              width: 1,
+                              color: colorScheme.outline.withOpacity(0.3),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    activeBatchSellOverrideInt != null
+                                        ? "Harga jual (batch ini)"
+                                        : "Harga jual",
+                                    style: TextStyle(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    effectiveSellPriceStr,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: activeBatchSellOverrideInt != null
+                                          ? colorScheme.tertiary
+                                          : colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (activeBatchSellOverrideInt != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      "Default: $sellPrice",
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: colorScheme.onSurfaceVariant,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Banner override harga
+                        if (activeBatchSellOverrideInt != null && !isJasa) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.tertiaryContainer.withOpacity(
+                                0.3,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: colorScheme.tertiary.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.sell_outlined,
+                                  size: 13,
+                                  color: colorScheme.tertiary,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    "Batch aktif punya harga jual khusus. "
+                                    "Kasir akan menagih $effectiveSellPriceStr, "
+                                    "bukan $sellPrice (default).",
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: colorScheme.onSurface,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ],
-                      ),
 
-                      // Banner override harga
-                      if (activeBatchSellOverride != null && !isJasa) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.tertiaryContainer.withOpacity(
-                              0.3,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: colorScheme.tertiary.withOpacity(0.3),
+                        if (!isJasa) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12.0),
+                            child: Divider(
+                              color: colorScheme.outline.withOpacity(0.2),
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.sell_outlined,
-                                size: 13,
-                                color: colorScheme.tertiary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  "Batch aktif punya harga jual khusus. "
-                                  "Kasir akan menagih $effectiveSellPriceStr, "
-                                  "bukan $sellPrice (default).",
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colorScheme.onSurface,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          _buildSegmentedProgressBar(
+                            totalStock,
+                            activeBatchesCount,
+                            unitStr,
+                            activeBatchesList,
+                            colorScheme,
                           ),
-                        ),
+                        ],
                       ],
+                    ),
+                  ),
+                ),
 
-                      if (!isJasa) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12.0),
-                          child: Divider(
-                            color: colorScheme.outline.withOpacity(0.2),
-                          ),
-                        ),
-                        _buildSegmentedProgressBar(
-                          totalStock,
-                          activeBatchesCount,
-                          unitStr,
-                          activeBatchesList,
-                          colorScheme,
-                        ),
-                      ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    labelStyle: const TextStyle(fontSize: 13),
+                    indicatorColor: colorScheme.primary,
+                    labelColor: colorScheme.onSurface,
+                    unselectedLabelColor: colorScheme.onSurfaceVariant,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    tabs: const [
+                      Tab(text: "Stok & Batch"),
+                      Tab(text: "Info produk"),
                     ],
                   ),
                 ),
-              ),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 8.0,
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildStokBatchTab(
+                        productName,
+                        productInventoryMethod,
+                        totalStock,
+                        activeBatchesList,
+                        unitStr,
+                        colorScheme,
+                        defaultSellPriceInt,
+                      ),
+                      _buildInfoProdukTab(product, productBarcode, colorScheme),
+                    ],
+                  ),
                 ),
-                child: TabBar(
-                  controller: _tabController,
-                  labelStyle: const TextStyle(fontSize: 13),
-                  indicatorColor: colorScheme.primary,
-                  labelColor: colorScheme.onSurface,
-                  unselectedLabelColor: colorScheme.onSurfaceVariant,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  tabs: const [
-                    Tab(text: "Stok & Batch"),
-                    Tab(text: "Info produk"),
-                  ],
-                ),
-              ),
-
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildStokBatchTab(
-                      productName,
-                      productInventoryMethod,
-                      totalStock,
-                      activeBatchesList,
-                      unitStr,
-                      colorScheme,
-                      defaultSellPriceDouble,
-                    ),
-                    _buildInfoProdukTab(product, productBarcode, colorScheme),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -425,10 +446,14 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             double fillRatio = 0.0;
             if (batches.isNotEmpty && index < batches.length) {
               final b = batches[index];
+
+              // Ambil qty awal dan sisa dengan aman menggunakan num?
               final double initial = (b['qty_initial'] as num? ?? 1.0)
                   .toDouble();
               final double remaining = (b['qty_remaining'] as num? ?? 0.0)
                   .toDouble();
+
+              // Setiap batch menghitung rasionya sendiri terhadap kapasitas awalnya sendiri (100%)
               fillRatio = initial > 0 ? (remaining / initial) : 0.0;
             }
             return Expanded(
@@ -466,7 +491,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
     List<Map<String, dynamic>> batches,
     String unitStr,
     ColorScheme colorScheme,
-    double defaultSellPrice,
+    int defaultSellPrice,
   ) {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -543,18 +568,16 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen>
             final batch = entry.value;
             final bool isFirst =
                 index == 0; // FIFO: batch pertama adalah yang tertua
-            final double qtyAwal = (batch['qty_initial'] as num? ?? 0.0)
-                .toDouble();
-            final double qtySisa = (batch['qty_remaining'] as num? ?? 0.0)
-                .toDouble();
-            final double ratio = qtyAwal > 0 ? (qtySisa / qtyAwal) : 0.0;
+            final int qtyAwal = (batch['qty_initial'] as num? ?? 0.0).toInt();
+            final int qtySisa = (batch['qty_remaining'] as num? ?? 0.0).toInt();
+            final double ratio = qtyAwal > 0 ? (qtySisa / qtyAwal) : 1.0;
 
             final String rawDate =
                 batch['received_at'] ?? batch['created_at'] ?? '-';
             final String formattedDate = _formatDateOnly(rawDate);
 
-            final double? batchSellOverride = batch['sell_price'] != null
-                ? (batch['sell_price'] as num).toDouble()
+            final int? batchSellOverride = batch['sell_price'] != null
+                ? (batch['sell_price'] as num).toInt()
                 : null;
 
             // Cek expired

@@ -94,6 +94,39 @@ class SeedSettings {
         'note': 'Email akun Google yang terhubung',
       },
       {'key': 'google_account_name', 'value': '', 'note': 'Nama akun Google'},
+
+      {
+        'key': 'default_payment_method',
+        'value': 'cash',
+        'note': 'ID metode pembayaran default untuk transaksi',
+      },
+      // ── Model kas saat buka hari ──────────────────────────────────────────
+      // 'auto'   : modal awal otomatis diambil dari kas_fisik_akhir sesi sebelumnya
+      // 'manual' : user input manual nominal setiap buka hari
+      {
+        'key': 'kas_model',
+        'value': 'auto',
+        'note': 'Model modal awal kas: auto | manual',
+      },
+
+      // ── Batas transaksi grace period ──────────────────────────────────────
+      // Jumlah transaksi yang diizinkan sebelum user dipaksa
+      // menyelesaikan penutupan sesi lama. Range yang disarankan: 1–5.
+      {
+        'key': 'grace_period_limit',
+        'value': '3',
+        'note':
+            'Batas transaksi grace period sebelum paksa tutup sesi lama (1-5)',
+      },
+
+      // ── Kirim ringkasan WA otomatis saat tutup hari ───────────────────────
+      // '0' : tidak kirim otomatis (user pilih manual di langkah konfirmasi)
+      // '1' : langsung buka WhatsApp setelah tutup hari berhasil
+      {
+        'key': 'auto_wa_on_close',
+        'value': '0',
+        'note': 'Kirim ringkasan WA otomatis setelah tutup hari: 0 | 1',
+      },
     ];
 
     for (final s in settings) {

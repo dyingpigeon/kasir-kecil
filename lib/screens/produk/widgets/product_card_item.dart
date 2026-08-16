@@ -113,8 +113,9 @@ class ProductCardItem extends StatelessWidget {
               if (stock > 0) {
                 // Logika FIFO: Hanya bar pertama (indeks 0) yang rasionya berkurang mundur.
                 // Bar antrean di belakangnya (indeks > 0) statusnya masih utuh penuh (1.0).
-                segmentFill = (index == 0) ? fifoRatio : 1.0;
+                segmentFill = (index == 0) ? fifoRatio : 0.0;
               }
+
 
               return Expanded(
                 child: Container(

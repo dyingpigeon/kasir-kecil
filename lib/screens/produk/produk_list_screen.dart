@@ -1,12 +1,12 @@
 // package import
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 // global widgets
 import 'package:kasir_kecil/screens/produk/tambah_produk_screen.dart';
 import 'package:kasir_kecil/widgets/header.dart';
 import 'package:kasir_kecil/widgets/scanner_widget.dart';
-
 
 // local widgets and screens
 import 'produk_detail_screen.dart';
@@ -44,6 +44,14 @@ class _ProdukListScreen extends State<ProdukListScreen> {
     super.dispose();
   }
 
+  String _fmt(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
+  }
+
   // kamera state
   bool _isKameraAktif = false;
 
@@ -51,7 +59,6 @@ class _ProdukListScreen extends State<ProdukListScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return SafeArea(
-      // bottom: false,
       child: ListenableBuilder(
         listenable: _produkController,
         builder: (context, child) {
@@ -61,12 +68,11 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                 padding: const EdgeInsets.only(
                   left: 16.0,
                   right: 16.0,
-                  top: 8.0,
                   bottom: 4.0,
                 ),
                 child: CustomHeader(
                   title: "Produk",
-                  subtitle: "248 produk tersedia",
+                  subtitle: "ASDSD",
                   actionButton: IconButton(
                     onPressed: () {
                       Navigator.push(
@@ -93,23 +99,17 @@ class _ProdukListScreen extends State<ProdukListScreen> {
 
     return CustomScrollView(
       slivers: [
-        // ==========================================
-        // 1. SEARCH BAR & KAMERA TOGGLE (Sekarang ikut ter-scroll)
-        // ==========================================
-        // ==========================================
-        // 1. SEARCH BAR & KAMERA TOGGLE
-        // ==========================================
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 4.0,
+              // vertical: 4.0,
             ),
             child: Row(
               children: [
                 Expanded(
+                  flex: 8,
                   child: TextField(
-                    controller: _searchController, // ← tambah ini
                     onChanged: (value) =>
                         _produkController.updateSearchKeyword(value),
                     style: const TextStyle(fontSize: 14),
@@ -124,10 +124,7 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                         size: 16,
                         color: colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 0,
-                      ),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 36),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 10,
@@ -147,31 +144,38 @@ class _ProdukListScreen extends State<ProdukListScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
-                Container(
-                  height: 32,
-                  width: 36,
-                  decoration: BoxDecoration(
-                    color: _isKameraAktif
-                        ? colorScheme.primary
-                        : colorScheme.surface,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: colorScheme.outline.withOpacity(0.3),
-                    ),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () =>
-                        setState(() => _isKameraAktif = !_isKameraAktif),
-                    icon: Icon(
-                      Icons.photo_camera,
-                      size: 16,
+                Expanded(
+                  child: Container(
+                    height: 42,
+                    width: 36,
+                    decoration: BoxDecoration(
                       color: _isKameraAktif
-                          ? colorScheme.onPrimary
-                          : colorScheme.onSurface,
+                          ? colorScheme.primary
+                          : colorScheme.surface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: colorScheme.outline.withOpacity(0.3),
+                      ),
+                    ),
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        setState(() {
+                          _isKameraAktif = !_isKameraAktif;
+                          // 💡 5. SALING KUNCI: Matikan Scanner Fisik jika Kamera Dinyalakan
+                          if (_isKameraAktif) {
+                            // _hidFocusNode.unfocus();
+                          }
+                        });
+                      },
+                      icon: Icon(
+                        Icons.photo_camera,
+                        size: 20,
+                        color: _isKameraAktif
+                            ? colorScheme.onPrimary
+                            : colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ),
@@ -224,31 +228,32 @@ class _ProdukListScreen extends State<ProdukListScreen> {
               itemBuilder: (context, index) {
                 final item = listProduk[index];
                 final isJasa = item['type'] == 'service';
-                final int calculatedStock = isJasa
-                    ? 999
-                    : (item['stock_qty'] ?? 0).toInt();
-                final bool isStokHabis =
-                    calculatedStock <= 0; // 💡 Indikator stok habis
+
+                final int rawStock = (item['stock_qty'] as num?)?.toInt() ?? 0;
+                final int calculatedStock = isJasa ? 999 : rawStock;
+
+                // final bool isStokHabis = calculatedStock <= 0;
+
+                final int activeBatchesCount = isJasa
+                    ? 0
+                    : ((item['active_batch_count'] as num?)?.toInt() ?? 0);
+
+                final num sellPrice = (item['sell_price'] as num?) ?? 0;
 
                 return ProductCardItem(
-                  name: item['name'] ?? "Unknown",
-                  barcode: item['barcode'] ?? "-",
-                  unit: item['unit'] ?? "",
-                  stock: isJasa ? 999 : (item['stock_qty'] ?? 0).toInt(),
-                  price: "Rp ${item['sell_price']}",
+                  name: (item['name'] ?? "Unknown").toString(),
+                  barcode: (item['barcode'] ?? "-").toString(),
+                  unit: (item['unit'] ?? "").toString(),
+                  stock: calculatedStock,
+                  price: _fmt(sellPrice), // _fmt() menerima `num`
                   iconData: isJasa
                       ? Icons.design_services
                       : Icons.inventory_2_outlined,
                   iconColor: colorScheme.primary,
-                  activeBatches: isJasa
-                      ? 0
-                      : (item['active_batch_count'] ?? 0).toInt(),
-
-                  // 💡 INI PERBAIKANNYA: Ambil rasio riil langsung dari kolom View baru di DB
+                  activeBatches: activeBatchesCount,
                   fifoRatio: isJasa
                       ? 1.0
-                      : (item['top_batch_ratio'] as num? ?? 1.0).toDouble(),
-
+                      : ((item['top_batch_ratio'] as num?)?.toDouble() ?? 1.0),
                   onCardTap: () {
                     Navigator.push(
                       context,

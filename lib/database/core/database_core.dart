@@ -1,3 +1,10 @@
+import 'package:kasir_kecil/database/seeds/seed_categories.dart';
+import 'package:kasir_kecil/database/seeds/seed_fmcg_catalog.dart';
+import 'package:kasir_kecil/database/seeds/seed_payment_methods.dart';
+import 'package:kasir_kecil/database/seeds/seed_settings.dart';
+import 'package:kasir_kecil/database/tables/table_daily_sessions.dart';
+import 'package:kasir_kecil/database/tables/table_payment_methods.dart';
+import 'package:kasir_kecil/database/tables/table_transaction_correction_logs.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'database_constants.dart';
@@ -68,11 +75,14 @@ class DatabaseCore {
     await TableBarcodeAliases.create(db);
     await TableProductNotes.create(db);
     await TableStockBatches.create(db);
+    await PaymentMethods.create(db);
+    await TableDailySessions.create(db);
     await TableTransactions.create(db);
     await TableTransactionItems.create(db);
     await TableStockDeductions.create(db);
     await TableLossLogs.create(db);
     await TableCorrectionLogs.create(db);
+    await TableTransactionCorrectionLogs.create(db);
     await TableAuditSessions.create(db);
     await TableAuditItems.create(db);
     await TableDailyClosings.create(db);
@@ -89,6 +99,10 @@ class DatabaseCore {
     // Jalankan seeder
     // ===============================================
     // await SeedRunner.run(db);
+    await SeedSettings.run(db);
+    await SeedCategories.run(db);
+    await SeedFmcgCatalog.run(db);
+    await SeedPaymentMethods.run(db);
   }
 
   // ===============================================================

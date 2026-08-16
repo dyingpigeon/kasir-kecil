@@ -31,4 +31,28 @@ class PermissionHelper {
   static Future<void> openAppSettingsPage() async {
     await openAppSettings();
   }
+
+  static Future<bool> requestNotificationPermission() async {
+    var status = await Permission.notification.status;
+
+    if (status.isGranted) {
+      return true;
+    }
+
+    if (status.isDenied) {
+      final result = await Permission.notification.request();
+      return result.isGranted;
+    }
+
+    return false;
+  }
+
+  /// Fungsi untuk mengecek apakah izin notifikasi diblokir permanen
+  static Future<bool> isNotificationPermanentlyDenied() async {
+    return await Permission.notification.isPermanentlyDenied;
+  }
+
+  // static Future<void> openAppSettingsPage() async {
+  //   await openAppSettings();
+  // }
 }

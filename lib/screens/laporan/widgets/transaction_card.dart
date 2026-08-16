@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 // ==========================================
 // KARTU TRANSAKSI
@@ -9,14 +10,12 @@ class TransactionCard extends StatelessWidget {
   const TransactionCard({super.key, required this.trx});
 
   // Helper konversi angka ke format Rupiah ringkas
-  String _formatRupiah(dynamic value) {
-    if (value == null) return 'Rp 0';
-    if (value is String) return value; // Jika sudah terformat angka di query
-
-    final num numValue = value is num
-        ? value
-        : (num.tryParse(value.toString()) ?? 0);
-    return 'Rp ${numValue.toStringAsFixed(0)}';
+  String _formatRupiah(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
   }
 
   @override

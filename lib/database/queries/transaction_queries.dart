@@ -43,14 +43,32 @@ class TransactionQueries {
   }
 
   /// Ambil data produk berdasarkan barcode (dari view product_stock)
+  // Future<Map<String, dynamic>?> getProductStockByBarcode(String barcode) async {
+  //   final database = await db;
+  //   final results = await database.query(
+  //     'product_stock',
+  //     where: 'barcode = ?',
+  //     whereArgs: [barcode],
+  //     limit: 1,
+  //   );
+  //   return results.isNotEmpty ? results.first : null;
+  // }
+
   Future<Map<String, dynamic>?> getProductStockByBarcode(String barcode) async {
     final database = await db;
-    final results = await database.query(
-      'product_stock',
-      where: 'barcode = ?',
-      whereArgs: [barcode],
-      limit: 1,
+
+    // Query mencari di barcode utama (product_stock) ATAU di barcode alias aktif
+    final results = await database.rawQuery(
+      '''
+      SELECT ps.* 
+      FROM product_stock ps
+      LEFT JOIN barcode_aliases ba ON ba.product_id = ps.id AND ba.is_active = 1
+      WHERE ps.barcode = ? OR ba.barcode = ?
+      LIMIT 1
+    ''',
+      [barcode, barcode],
     );
+
     return results.isNotEmpty ? results.first : null;
   }
 
@@ -84,26 +102,31 @@ class TransactionQueries {
   }
 
   /// Logika utama penyimpanan transaksi (Transaksi Aman / Bebas Deadlock)
-  Future<String?> prosesSimpanTransaksi(
+  Future<Map<String, dynamic>?> prosesSimpanTransaksi(
     List<Map<String, dynamic>> keranjang,
-    double totalBelanja,
-    double uangDiterima,
-    double kembalian,
+    int totalBelanja,
+    int uangDiterima,
+    int kembalian,
     String invoiceNumber,
+    String paymentMethodId,
+    int? sessionId,
   ) async {
     final database = await db;
+    int transactionId = 0;
 
     try {
       await database.transaction((txn) async {
         // 1. Simpan header transaksi awal
-        int transactionId = await txn.insert('transactions', {
+        transactionId = await txn.insert('transactions', {
           'invoice_number': invoiceNumber,
           'total_amount': totalBelanja,
           'amount_paid': uangDiterima,
           'change_amount': kembalian,
+          'payment_method_id': paymentMethodId,
           'total_hpp': 0,
           'gross_profit': 0,
           'status': 'completed',
+          'session_id': sessionId,
         });
 
         double totalHpp = 0;
@@ -111,12 +134,12 @@ class TransactionQueries {
         // 2. Pemrosesan pengurangan stok dan pencatatan item
         for (final item in keranjang) {
           double hppAktualTotal = 0.0;
-          double qty = item['qty'] as double;
+          int qty = item['qty'];
           String productType = item['product_type'] as String;
-          double sellPriceItem = item['sell_price'] as double;
+          int sellPriceItem = item['sell_price'];
 
           if (productType == 'physical' && item['product_id'] != null) {
-            double qtyHarusDipotong = qty;
+            int qtyHarusDipotong = qty;
 
             // Cek inventory method di dalam transaksi
             final methodResult = await txn.query(
@@ -144,19 +167,18 @@ class TransactionQueries {
             for (final batch in batches) {
               if (qtyHarusDipotong <= 0) break;
 
-              double sisaBatch = (batch['qty_remaining'] as num).toDouble();
-              double potong = qtyHarusDipotong <= sisaBatch
+              int sisaBatch = (batch['qty_remaining'] as num).toInt();
+              int potong = qtyHarusDipotong <= sisaBatch
                   ? qtyHarusDipotong
                   : sisaBatch;
               double modalBatch = (batch['purchase_price'] as num).toDouble();
 
-              final double? batchSellPriceOverride =
-                  (batch['sell_price'] != null)
-                  ? (batch['sell_price'] as num).toDouble()
+              final int? batchSellPriceOverride = (batch['sell_price'] != null)
+                  ? (batch['sell_price'] as num).toInt()
                   : null;
-              final double sellPriceBatchAktual =
+              final int sellPriceBatchAktual =
                   batchSellPriceOverride ??
-                  (item['default_sell_price'] as double? ?? sellPriceItem);
+                  (item['default_sell_price'] as int? ?? sellPriceItem);
 
               // Update stok batch
               await txn.rawUpdate(
@@ -235,7 +257,7 @@ class TransactionQueries {
         );
       });
 
-      return invoiceNumber;
+      return {'invoice_number': invoiceNumber, 'transaction_id': transactionId};
     } catch (e) {
       debugPrint('Error simpan transaksi: $e');
       return null;

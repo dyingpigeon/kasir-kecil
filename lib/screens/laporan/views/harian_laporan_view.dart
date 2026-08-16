@@ -1,124 +1,136 @@
 import 'package:flutter/material.dart';
+
+import 'package:intl/intl.dart';
+
+import '../widgets/hero_omzet_card.dart';
+import '../widgets/quick_stats_row.dart';
 import '../widgets/financial_details_card.dart';
+import '../widgets/top_produk_card.dart';
 import '../widgets/laporan_action_buttons.dart';
-import '../widgets/metric_card.dart';
 import '../widgets/transaction_card.dart';
 import '../riwayat_transaksi_screen.dart';
+import '../widgets/peak_hours_card.dart';
+import '../widgets/low_stock_warning_card.dart';
 
-class DailyLaporanView extends StatelessWidget {
+class DailyDashboardView extends StatelessWidget {
   final String dateLabel;
   final Map<String, dynamic> ringkasan;
   final List<Map<String, dynamic>> transactions;
+  final List<Map<String, dynamic>> topProdukList;
 
-  // 💡 Menambahkan callback parameter untuk diteruskan ke LaporanActionButtons
+  final List<Map<String, dynamic>> lowStockProducts;
+  final List<Map<String, dynamic>> peakHoursData;
+
   final VoidCallback onPdfPressed;
   final VoidCallback onWaPressed;
   final VoidCallback onCsvPressed;
   final VoidCallback onXlsxPressed;
   final VoidCallback onAuditPressed;
 
-  const DailyLaporanView({
+  const DailyDashboardView({
     super.key,
     required this.dateLabel,
     required this.ringkasan,
     required this.transactions,
+    required this.topProdukList,
     required this.onPdfPressed,
     required this.onWaPressed,
     required this.onCsvPressed,
     required this.onXlsxPressed,
     required this.onAuditPressed,
+    required this.lowStockProducts,
+    required this.peakHoursData,
   });
 
-  // Helper Format Rupiah Internal
-  String _fmt(double angka) {
-    if (angka >= 1000000)
-      return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
-    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
-    return 'Rp ${angka.toStringAsFixed(0)}';
+  // ─── Helper format ────────────────────────────────────────────────────────
+
+  String _fmt(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
   }
+
+  // ─── Ekstrak data ─────────────────────────────────────────────────────────
+
+  double get _omzet => (ringkasan['total_revenue'] as num?)?.toDouble() ?? 0;
+  double get _labaBersih => (ringkasan['net_profit'] as num?)?.toDouble() ?? 0;
+  double get _labaKotor => (ringkasan['gross_profit'] as num?)?.toDouble() ?? 0;
+  double get _hpp => (ringkasan['total_hpp'] as num?)?.toDouble() ?? 0;
+  double get _beban => (ringkasan['total_loss'] as num?)?.toDouble() ?? 0;
+  int get _totalTrx => (ringkasan['total_transactions'] as num?)?.toInt() ?? 0;
+  double get _prevOmzet => (ringkasan['prev_omzet'] as num?)?.toDouble() ?? 0;
+  bool get _showComparison => ringkasan['show_comparison'] == true;
+  double get _margin => _omzet > 0 ? (_labaBersih / _omzet) * 100 : 0;
+  double get _avgTrx => _totalTrx > 0 ? _omzet / _totalTrx : 0;
+
+  // ─── Build ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // EKSTRAK DATA DARI CONTROLLER
-    final omzet = (ringkasan['total_revenue'] as num?)?.toDouble() ?? 0.0;
-    final labaBersih = (ringkasan['net_profit'] as num?)?.toDouble() ?? 0.0;
-    final hpp = (ringkasan['total_hpp'] as num?)?.toDouble() ?? 0.0;
-    final labaKotor = (ringkasan['gross_profit'] as num?)?.toDouble() ?? 0.0;
-    final bebanRugi = (ringkasan['total_loss'] as num?)?.toDouble() ?? 0.0;
-    final totalTrx = (ringkasan['total_transactions'] as num?)?.toInt() ?? 0;
-
-    final margin = omzet > 0 ? (labaBersih / omzet) * 100 : 0.0;
-    final avgTrx = totalTrx > 0 ? omzet / totalTrx : 0.0;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // ── Tanggal ──────────────────────────────────────────────────────────
         Center(
           child: Text(
-            dateLabel, // Menampilkan tanggal riil!
+            dateLabel,
             style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: MetricCard(
-                title: "Omzet",
-                value: _fmt(omzet),
-                subtitle: "Riil hari ini",
-                subtitleColor: colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: MetricCard(
-                title: "Laba bersih",
-                value: _fmt(labaBersih),
-                subtitle: "margin ${margin.toStringAsFixed(1)}%",
-              ),
-            ),
-          ],
+        const SizedBox(height: 14),
+
+        // ── 1. Hero Omzet ────────────────────────────────────────────────────
+        HeroOmzetCard(
+          omzet: _omzet,
+          prevOmzet: _prevOmzet,
+          showComparison: _showComparison,
+          periodLabel: dateLabel,
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: MetricCard(
-                title: "Transaksi",
-                value: "$totalTrx",
-                subtitle: "avg ${_fmt(avgTrx)}",
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: MetricCard(
-                title: "Item terjual",
-                value: "-", // Placeholder sementara (belum dihitung di query)
-              ),
-            ),
-          ],
+
+        // ── 2. Quick Stats ───────────────────────────────────────────────────
+        QuickStatsRow(
+          jumlahTransaksi: _totalTrx,
+          rataRata: _avgTrx,
+          marginPersen: _margin,
         ),
         const SizedBox(height: 16),
 
-        // Memasukkan data riil ke kartu rincian keuangan
+        LowStockWarningCard(lowStockList: lowStockProducts),
+        const SizedBox(height: 16),
+
+        // ── 3. Financial Breakdown ───────────────────────────────────────────
+        _SectionLabel(label: 'RINCIAN KEUANGAN', colorScheme: colorScheme),
+        const SizedBox(height: 8),
         FinancialDetailsCard(
-          omzet: _fmt(omzet),
-          hpp: _fmt(hpp),
-          labaKotor: _fmt(labaKotor),
-          beban: _fmt(bebanRugi),
-          labaBersih: _fmt(labaBersih),
+          omzet: _fmt(_omzet),
+          hpp: _fmt(_hpp),
+          labaKotor: _fmt(_labaKotor),
+          beban: _fmt(_beban),
+          labaBersih: _fmt(_labaBersih),
         ),
-
         const SizedBox(height: 16),
 
-        // 💡 Memasukkan callback ke dumb widget LaporanActionButtons
+        // ── 4. Top Produk ────────────────────────────────────────────────────
+        _SectionLabel(label: 'TOP 5 PRODUK HARI INI', colorScheme: colorScheme),
+        const SizedBox(height: 8),
+        TopProdukCard(produkList: topProdukList, maxItem: 5),
+        const SizedBox(height: 16),
+
+        _SectionLabel(label: 'JAM SIBUK TRANSAKSI', colorScheme: colorScheme),
+        const SizedBox(height: 8),
+        PeakHoursCard(peakHoursData: peakHoursData),
+        const SizedBox(height: 16),
+
+        // ── 5. Action Buttons ────────────────────────────────────────────────
         LaporanActionButtons(
           showAudit: true,
           onPdfPressed: onPdfPressed,
@@ -127,20 +139,13 @@ class DailyLaporanView extends StatelessWidget {
           onXlsxPressed: onXlsxPressed,
           onAuditPressed: onAuditPressed,
         ),
-
         const SizedBox(height: 24),
 
+        // ── 6. Transaksi Terbaru ─────────────────────────────────────────────
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              "TRANSAKSI TERBARU",
-              style: TextStyle(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            _SectionLabel(label: 'TRANSAKSI TERBARU', colorScheme: colorScheme),
             TextButton.icon(
               onPressed: () {
                 Navigator.push(
@@ -150,34 +155,56 @@ class DailyLaporanView extends StatelessWidget {
                   ),
                 );
               },
-              icon: const Icon(Icons.chevron_right, size: 18),
-              label: const Text("Lihat Semua"),
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              icon: const Icon(Icons.chevron_right, size: 16),
+              label: const Text('Lihat Semua'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+              ),
             ),
           ],
         ),
-
         const SizedBox(height: 8),
+
         if (transactions.isEmpty)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(
               child: Text(
-                "Belum ada transaksi.",
+                'Belum ada transaksi hari ini.',
                 style: TextStyle(color: colorScheme.onSurfaceVariant),
               ),
             ),
           ),
 
-        // Menampilkan 5 transaksi terakhir saja agar tidak terlalu panjang
         ...transactions.take(5).map((trx) {
-          // Amankan data agar tidak crash jika invoice_number atau field lain dibaca sebagai int
           final safeTrx = Map<String, dynamic>.from(trx);
           safeTrx['invoice_number'] = trx['invoice_number']?.toString() ?? '-';
-
           return TransactionCard(trx: safeTrx);
         }),
       ],
+    );
+  }
+}
+
+// ─── Helper widget label section ──────────────────────────────────────────────
+
+class _SectionLabel extends StatelessWidget {
+  final String label;
+  final ColorScheme colorScheme;
+
+  const _SectionLabel({required this.label, required this.colorScheme});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: TextStyle(
+        color: colorScheme.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 0.8,
+      ),
     );
   }
 }

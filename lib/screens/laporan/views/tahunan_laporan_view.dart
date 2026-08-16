@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../widgets/bar_chart_widget.dart';
 import '../widgets/laporan_action_buttons.dart';
 import '../widgets/metric_card.dart';
@@ -15,6 +16,12 @@ class YearlyLaporanView extends StatelessWidget {
   final VoidCallback onPrevYear;
   final VoidCallback onNextYear;
 
+  final VoidCallback onPdfPressed;
+  final VoidCallback onWaPressed;
+  final VoidCallback onCsvPressed;
+  final VoidCallback onXlsxPressed;
+  // final VoidCallback onAuditPressed;
+
   const YearlyLaporanView({
     super.key,
     required this.dateLabel,
@@ -23,12 +30,20 @@ class YearlyLaporanView extends StatelessWidget {
     required this.monthlySummaries,
     required this.onPrevYear,
     required this.onNextYear,
+
+    required this.onPdfPressed,
+    required this.onWaPressed,
+    required this.onCsvPressed,
+    required this.onXlsxPressed,
+    // required this.onAuditPressed,
   });
 
-  String _fmt(double angka) {
-    if (angka >= 1000000) return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
-    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)} rb';
-    return 'Rp ${angka.toStringAsFixed(0)}';
+  String _fmt(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
   }
 
   @override
@@ -40,9 +55,15 @@ class YearlyLaporanView extends StatelessWidget {
     final margin = omzet > 0 ? (labaBersih / omzet) * 100 : 0.0;
 
     // Normalisasi data grafik tahunan (omzet per bulan)
-    final List<String> chartLabels = monthlySummaries.map((e) => e['date'].toString()).toList();
+    final List<String> chartLabels = monthlySummaries
+        .map((e) => e['date'].toString())
+        .toList();
     final List<int> chartHeights = monthlySummaries.map((e) {
-      final val = double.tryParse(e['total'].toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+      final val =
+          double.tryParse(
+            e['total'].toString().replaceAll(RegExp(r'[^0-9.]'), ''),
+          ) ??
+          0.0;
       return (val / 100000).clamp(1, 10).toInt();
     }).toList();
 
@@ -53,7 +74,11 @@ class YearlyLaporanView extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton(
-              icon: Icon(Icons.arrow_back_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              icon: Icon(
+                Icons.arrow_back_ios,
+                size: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
               onPressed: onPrevYear,
             ),
             Text(
@@ -65,7 +90,11 @@ class YearlyLaporanView extends StatelessWidget {
               ),
             ),
             IconButton(
-              icon: Icon(Icons.arrow_forward_ios, size: 14, color: colorScheme.onSurfaceVariant),
+              icon: Icon(
+                Icons.arrow_forward_ios,
+                size: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
               onPressed: onNextYear,
             ),
           ],
@@ -101,8 +130,21 @@ class YearlyLaporanView extends StatelessWidget {
             barWidth: 40,
           ),
         const SizedBox(height: 16),
-        TopProductsList(title: "TOP PRODUK TAHUN $dateLabel", products: topProducts),
+        TopProductsList(
+          title: "TOP PRODUK TAHUN $dateLabel",
+          products: topProducts,
+        ),
         const SizedBox(height: 16),
+
+        LaporanActionButtons(
+          // showAudit: true,
+          onPdfPressed: onPdfPressed,
+          onWaPressed: onWaPressed,
+          onCsvPressed: onCsvPressed,
+          onXlsxPressed: onXlsxPressed,
+          // onAuditPressed: onAuditPressed,
+        ),
+        const SizedBox(height: 24),
         // const LaporanActionButtons(showAudit: false),
       ],
     );

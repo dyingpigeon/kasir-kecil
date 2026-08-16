@@ -4,7 +4,7 @@ import 'package:kasir_kecil/screens/kasir/widgets/product_card_item.dart'; // Pa
 class KeranjangSection extends StatelessWidget {
   final List<Map<String, dynamic>> keranjang;
   final Function(int) onHapusItem;
-  final Function(int index, double qty) onUpdateQty;
+  final Function(int index, int qty) onUpdateQty;
   final VoidCallback onAddAction;
   final VoidCallback onKurangAction;
   final VoidCallback onBayarTap;
@@ -73,13 +73,13 @@ class KeranjangSection extends StatelessWidget {
                                 : colorScheme.primary,
                             cartQty: qtyInt,
                             onAddTap: () {
-                              onUpdateQty(index, (qtyInt + 1).toDouble());
+                              onUpdateQty(index, (qtyInt + 1));
                             },
                             onRemoveTap: () {
-                              onUpdateQty(index, (qtyInt - 1).toDouble());
+                              onUpdateQty(index, (qtyInt - 1));
                             },
                             onQtyTap: (int angkaBaru) {
-                              onUpdateQty(index, angkaBaru.toDouble());
+                              onUpdateQty(index, angkaBaru);
                             },
                           ),
 

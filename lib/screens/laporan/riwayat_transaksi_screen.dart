@@ -1,9 +1,12 @@
 // lib/screens/laporan/riwayat_transaksi_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 // import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/laporan_controller.dart';
+import 'package:kasir_kecil/controllers/produk_controller.dart';
 import 'package:kasir_kecil/widgets/card.dart';
+import 'package:provider/provider.dart';
 
 class RiwayatTransaksiScreen extends StatefulWidget {
   const RiwayatTransaksiScreen({super.key});
@@ -14,7 +17,7 @@ class RiwayatTransaksiScreen extends StatefulWidget {
 
 class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
   // late final LaporanController _controller;
-  final LaporanController _controller = LaporanController();
+  late final LaporanController _controller;
 
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
@@ -25,7 +28,7 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
   @override
   void initState() {
     super.initState();
-    // _controller = context.read<LaporanController>();
+    _controller = context.read<LaporanController>();
 
     // Load data pertama kali
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -94,60 +97,62 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // ── SEARCH BAR ──
-          if (_isSearching) _buildSearchBar(colorScheme),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ── SEARCH BAR ──
+            if (_isSearching) _buildSearchBar(colorScheme),
 
-          // ── FILTER CHIPS ──
-          _buildFilterChips(colorScheme),
+            // ── FILTER CHIPS ──
+            _buildFilterChips(colorScheme),
 
-          // ── CONTENT ──
-          Expanded(
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, child) {
-                if (_controller.isTxLoading &&
-                    _controller.transaksiList.isEmpty) {
-                  return Center(
-                    child: CircularProgressIndicator(
-                      color: colorScheme.primary,
+            // ── CONTENT ──
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _controller,
+                builder: (context, child) {
+                  if (_controller.isTxLoading &&
+                      _controller.transaksiList.isEmpty) {
+                    return Center(
+                      child: CircularProgressIndicator(
+                        color: colorScheme.primary,
+                      ),
+                    );
+                  }
+
+                  if (_controller.transaksiList.isEmpty) {
+                    return _buildEmptyState(colorScheme);
+                  }
+
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      await _controller.updateTransaksiFilter(_selectedFilter);
+                    },
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      itemCount:
+                          _controller.transaksiList.length +
+                          (_controller.hasMoreTransaksi ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        // Loading indicator di akhir list
+                        if (index == _controller.transaksiList.length) {
+                          return _buildLoadingIndicator(colorScheme);
+                        }
+
+                        final tx = _controller.transaksiList[index];
+                        return _buildTransactionCard(tx, colorScheme);
+                      },
                     ),
                   );
-                }
-
-                if (_controller.transaksiList.isEmpty) {
-                  return _buildEmptyState(colorScheme);
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    await _controller.updateTransaksiFilter(_selectedFilter);
-                  },
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    itemCount:
-                        _controller.transaksiList.length +
-                        (_controller.hasMoreTransaksi ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      // Loading indicator di akhir list
-                      if (index == _controller.transaksiList.length) {
-                        return _buildLoadingIndicator(colorScheme);
-                      }
-
-                      final tx = _controller.transaksiList[index];
-                      return _buildTransactionCard(tx, colorScheme);
-                    },
-                  ),
-                );
-              },
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -194,7 +199,7 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _buildFilterChips(ColorScheme colorScheme) {
-    final filters = ['Semua', 'Lunas', 'Void'];
+    final filters = ['Semua', 'Hari Ini', 'Lunas', 'Void'];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -541,10 +546,179 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
   // DETAIL DIALOG
   // ═══════════════════════════════════════════════════════════════════════════
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DIALOG KONFIRMASI VOID + QUICK ANSWER CHIPS
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Future<void> _showVoidConfirmationDialog(
+    int transactionId,
+    String invoiceNumber,
+    ColorScheme colorScheme,
+  ) async {
+    final reasonController = TextEditingController();
+    final List<String> quickReasons = [
+      'Salah Input',
+      'Pelanggan Batal',
+      'Barang Rusak/Cacat',
+      'Transaksi Ganda',
+    ];
+
+    final bool? isConfirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: colorScheme.error),
+                  const SizedBox(width: 8),
+                  const Text('Void Transaksi'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Apakah Anda yakin ingin membatalkan transaksi #$invoiceNumber?',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Stok barang akan dikembalikan otomatis.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.error,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Text Field Alasan
+                  TextField(
+                    controller: reasonController,
+                    decoration: InputDecoration(
+                      labelText: 'Alasan Pembatalan',
+                      hintText: 'Ketik atau pilih alasan...',
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Quick Answer Chips
+                  const Text(
+                    'Pilih Cepat:',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: quickReasons.map((reason) {
+                      return ActionChip(
+                        label: Text(
+                          reason,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                        onPressed: () {
+                          reasonController.text = reason;
+                          // Gerakkan kursor ke akhir teks
+                          reasonController
+                              .selection = TextSelection.fromPosition(
+                            TextPosition(offset: reasonController.text.length),
+                          );
+                          setDialogState(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    if (reasonController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Harap isi alasan pembatalan!'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
+                    }
+                    Navigator.pop(dialogCtx, true);
+                  },
+                  child: const Text('Ya, Void'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (isConfirmed == true && mounted) {
+      final success = await _controller.voidTransaksi(
+        transactionId,
+        reasonController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      if (success) {
+        context.read<ProdukController>().loadDataInit();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '✅ Transaksi berhasil di-void dan stok dikembalikan!',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('❌ Gagal memproses void transaksi.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DETAIL DIALOG (FIXED SYNTAX)
+  // ═══════════════════════════════════════════════════════════════════════════
+
   void _showTransactionDetail(
     Map<String, dynamic> tx,
     ColorScheme colorScheme,
   ) {
+    // 💡 Definisikan variabel dari Map 'tx' di tingkat atas fungsi agar dapat diakses di mana saja
+    final int txId = (tx['id'] as num).toInt();
+    final String invoiceNum = tx['invoice_number']?.toString() ?? '-';
+    final bool isAlreadyVoided =
+        tx['status']?.toString().toLowerCase() == 'voided';
+
     showModalBottomSheet(
       context: context,
       backgroundColor: colorScheme.surface,
@@ -552,12 +726,18 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return FutureBuilder<Map<String, dynamic>>(
-          future: _controller.loadDetailTransaksi(tx['id']),
+        return FutureBuilder<Map<String, dynamic>?>(
+          future: _controller.loadDetailTransaksi(txId),
           builder: (context, snapshot) {
-            if (!snapshot.hasData) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return Center(
                 child: CircularProgressIndicator(color: colorScheme.primary),
+              );
+            }
+
+            if (!snapshot.hasData || snapshot.data == null) {
+              return const Center(
+                child: Text('Gagal memuat detail transaksi.'),
               );
             }
 
@@ -572,7 +752,7 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
               builder: (context, scrollController) {
                 return Column(
                   children: [
-                    // Handle
+                    // Handle Bar
                     Container(
                       margin: const EdgeInsets.symmetric(vertical: 8),
                       width: 40,
@@ -583,11 +763,11 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
                       ),
                     ),
 
-                    // Title
+                    // Title Header
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
-                        'Detail Transaksi',
+                        'Detail Transaksi #$invoiceNum',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -597,18 +777,55 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
                     ),
                     const Divider(),
 
-                    // Items list
+                    // Items List
                     Expanded(
                       child: ListView.builder(
                         controller: scrollController,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: items.length,
                         itemBuilder: (context, index) {
-                          final item = items[index];
+                          final item = items[index] as Map<String, dynamic>;
                           return _buildDetailItem(item, colorScheme);
                         },
                       ),
                     ),
+
+                    // 💡 TOMBOL VOID TRANSAKSI (JIKA BELUM VOID)
+                    if (!isAlreadyVoided)
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: colorScheme.error,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              icon: const Icon(Icons.cancel_outlined, size: 20),
+                              label: const Text(
+                                'VOID TRANSAKSI INI',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(ctx); // Tutup bottom sheet detail
+                                _showVoidConfirmationDialog(
+                                  txId,
+                                  invoiceNum,
+                                  colorScheme,
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -618,6 +835,84 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
       },
     );
   }
+
+  // void _showTransactionDetail(
+  //   Map<String, dynamic> tx,
+  //   ColorScheme colorScheme,
+  // ) {
+  //   showModalBottomSheet(
+  //     context: context,
+  //     backgroundColor: colorScheme.surface,
+  //     shape: const RoundedRectangleBorder(
+  //       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  //     ),
+  //     builder: (ctx) {
+  //       return FutureBuilder<Map<String, dynamic>>(
+  //         future: _controller.loadDetailTransaksi(tx['id']),
+  //         builder: (context, snapshot) {
+  //           if (!snapshot.hasData) {
+  //             return Center(
+  //               child: CircularProgressIndicator(color: colorScheme.primary),
+  //             );
+  //           }
+
+  //           final detail = snapshot.data!;
+  //           final items = detail['items'] as List<dynamic>? ?? [];
+
+  //           return DraggableScrollableSheet(
+  //             initialChildSize: 0.7,
+  //             minChildSize: 0.4,
+  //             maxChildSize: 0.9,
+  //             expand: false,
+  //             builder: (context, scrollController) {
+  //               return Column(
+  //                 children: [
+  //                   // Handle
+  //                   Container(
+  //                     margin: const EdgeInsets.symmetric(vertical: 8),
+  //                     width: 40,
+  //                     height: 4,
+  //                     decoration: BoxDecoration(
+  //                       color: colorScheme.onSurfaceVariant.withOpacity(0.3),
+  //                       borderRadius: BorderRadius.circular(2),
+  //                     ),
+  //                   ),
+
+  //                   // Title
+  //                   Padding(
+  //                     padding: const EdgeInsets.symmetric(horizontal: 16),
+  //                     child: Text(
+  //                       'Detail Transaksi',
+  //                       style: TextStyle(
+  //                         fontSize: 18,
+  //                         fontWeight: FontWeight.bold,
+  //                         color: colorScheme.onSurface,
+  //                       ),
+  //                     ),
+  //                   ),
+  //                   const Divider(),
+
+  //                   // Items list
+  //                   Expanded(
+  //                     child: ListView.builder(
+  //                       controller: scrollController,
+  //                       padding: const EdgeInsets.symmetric(horizontal: 16),
+  //                       itemCount: items.length,
+  //                       itemBuilder: (context, index) {
+  //                         final item = items[index];
+  //                         return _buildDetailItem(item, colorScheme);
+  //                       },
+  //                     ),
+  //                   ),
+  //                 ],
+  //               );
+  //             },
+  //           );
+  //         },
+  //       );
+  //     },
+  //   );
+  // }
 
   Widget _buildDetailItem(Map<String, dynamic> item, ColorScheme colorScheme) {
     final String name = item['product_name'] ?? 'Produk';
@@ -668,10 +963,11 @@ class _RiwayatTransaksiScreenState extends State<RiwayatTransaksiScreen> {
   // UTILS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  String _formatRupiah(double angka) {
-    if (angka >= 1000000)
-      return 'Rp ${(angka / 1000000).toStringAsFixed(1)} jt';
-    if (angka >= 1000) return 'Rp ${(angka / 1000).toStringAsFixed(0)}rb';
-    return 'Rp ${angka.toStringAsFixed(0)}';
+  String _formatRupiah(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
   }
 }

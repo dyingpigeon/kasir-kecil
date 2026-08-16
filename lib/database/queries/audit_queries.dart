@@ -31,8 +31,7 @@ class AuditQueries {
           'SELECT COALESCE(SUM(qty_remaining), 0) as total FROM stock_batches WHERE product_id = ?',
           [produk['id']],
         );
-        final qtySystem =
-            (batchResult.first['total'] as num?)?.toInt() ?? 0;
+        final qtySystem = (batchResult.first['total'] as num?)?.toInt() ?? 0;
 
         await txn.insert('audit_items', {
           'audit_id': auditId,
@@ -136,8 +135,7 @@ class AuditQueries {
       'SELECT COALESCE(SUM(total_loss), 0) as total FROM loss_logs WHERE audit_id = ?',
       [auditId],
     );
-    final totalLoss =
-        (lossData.first['total'] as num?)?.toDouble() ?? 0.0;
+    final totalLoss = (lossData.first['total'] as num?)?.toDouble() ?? 0.0;
 
     await database.update(
       'audit_sessions',
@@ -216,8 +214,7 @@ class AuditQueries {
 
           final batchId = batch['id'] as int;
           final qtyRemaining = (batch['qty_remaining'] as num).toInt();
-          final modalPerUnit =
-              (batch['purchase_price'] as num).toInt();
+          final modalPerUnit = (batch['purchase_price'] as num).toInt();
 
           final potong = sisa <= qtyRemaining ? sisa : qtyRemaining;
 
@@ -265,8 +262,7 @@ class AuditQueries {
           });
         } else {
           final batchId = batches.first['id'] as int;
-          final qtySebelum =
-              (batches.first['qty_remaining'] as num).toInt();
+          final qtySebelum = (batches.first['qty_remaining'] as num).toInt();
 
           await txn.rawUpdate(
             'UPDATE stock_batches SET qty_remaining = qty_remaining + ?, updated_at = ? WHERE id = ?',

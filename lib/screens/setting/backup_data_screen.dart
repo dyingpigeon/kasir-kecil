@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:kasir_kecil/screens/kasir/kasir_screen.dart';
+import 'package:kasir_kecil/screens/main_navigation.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
@@ -253,7 +255,7 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
   Future<void> _restoreFromFilePicker() async {
     FilePickerResult? result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['kkcil'],
+      allowedExtensions: ['kkcil', 'kkcl'],
       initialDirectory: '/storage/emulated/0/Download/Kasir Kecil',
       dialogTitle: 'Pilih file backup',
     );
@@ -271,6 +273,18 @@ class _BackupDataScreenState extends State<BackupDataScreen> {
 
         if (sukses) {
           _showSnackBar("Restore data sukses! Harap restart aplikasi.", true);
+          await Future.delayed(const Duration(milliseconds: 800));
+
+          if (!mounted) return;
+
+          // Hapus SELURUH tumpukan halaman dan buka kembali dari awal (Splash/Root)
+          // Sesuaikan `SplashScreen()` dengan class halaman pertama/utama aplikasi Anda
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (context) => const MainNavigation(),
+            ), // atau MainScreen()
+            (route) => false, // Ini menghapus semua route lama dari memori
+          );
         } else {
           _showSnackBar(
             "Gagal memulihkan data. Pastikan file backup valid dan tidak korup.",

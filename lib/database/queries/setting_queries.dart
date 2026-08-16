@@ -1,6 +1,7 @@
 ﻿// lib/database/queries/setting_queries.dart
 
 import 'package:sqflite/sqflite.dart';
+import 'package:flutter/material.dart';
 import '../core/database_core.dart';
 
 class SettingQueries {
@@ -25,5 +26,33 @@ class SettingQueries {
       return maps.first['value'] as String;
     }
     return null;
+  }
+
+  // Future<List<Map<String, dynamic>>> getActivePaymentMethods() async {
+  //   final database = await db;
+  //   return await database.query(
+  //     'payment_methods',
+  //     where: 'is_active = ?',
+  //     whereArgs: [1],
+  //     orderBy: 'sort_order ASC',
+  //   );
+  // }
+
+  Future<List<Map<String, dynamic>>> getActivePaymentMethods() async {
+    try {
+      final database = await db;
+      final result = await database.query(
+        'payment_methods',
+        where: 'is_active = ?',
+        whereArgs: [1],
+        orderBy: 'sort_order ASC',
+      );
+      debugPrint("🔍 [DB SUCCESS] Jumlah payment methods: ${result.length}");
+      debugPrint("🔍 [DB DATA]: $result");
+      return result;
+    } catch (e) {
+      debugPrint("❌ [DB ERROR] Gagal query payment methods: $e");
+      return [];
+    }
   }
 }

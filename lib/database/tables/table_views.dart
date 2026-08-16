@@ -13,7 +13,7 @@ class TableViews {
       p.type,
       p.category_id,
       p.is_active,
-      p.inventory_method,                                           -- ← tambah ini
+      p.inventory_method,                                           
       COALESCE(SUM(sb.qty_remaining), 0)                        AS stock_qty,
       COUNT(CASE WHEN sb.qty_remaining > 0 THEN 1 END)          AS active_batch_count,
       COALESCE(

@@ -1,0 +1,594 @@
+// lib/screens/laporan/laporan_screen.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:kasir_kecil/controllers/laporan_controller.dart';
+import 'package:kasir_kecil/utils/laporan_exporter.dart';
+import 'package:kasir_kecil/screens/audit/audit_list_screen.dart';
+import 'package:kasir_kecil/screens/laporan/views/harian_laporan_view.dart'; // Path ke DailyLaporanView Anda
+import 'package:kasir_kecil/screens/laporan/views/bulanan_laporan_view.dart'; // Sesuaikan path-nya
+import 'package:kasir_kecil/screens/laporan/views/tahunan_laporan_view.dart'; // Sesuaikan jika path-nya berbeda
+import 'package:kasir_kecil/widgets/header.dart';
+
+
+
+class LaporanScreen extends StatelessWidget {
+  const LaporanScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // 💡 ChangeNotifierProvider Lokal:
+    // Controller hanya hidup selama LaporanScreen terbuka & otomatis dispose saat ditutup.
+    return ChangeNotifierProvider(
+      create: (_) => LaporanController()..loadDataInit(),
+      child: const _LaporanScreenBody(),
+    );
+  }
+}
+
+class _LaporanScreenBody extends StatelessWidget {
+  const _LaporanScreenBody();
+
+  // --- REUSABLE DIALOG & NOTIFICATION ---
+  void _showLoading(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  void _showError(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  Future<void> _showTutupBukuDialog(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text("Konfirmasi Tutup Buku"),
+          content: Text(
+            "Apakah Anda yakin ingin mengunci dan menutup buku periode ${controller.activePeriod.labelDisplay}? Data yang sudah ditutup tidak akan berubah meskipun ada transaksi yang dihapus di kemudian hari.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text("Batal"),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text("Ya, Tutup Buku"),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true && context.mounted) {
+      _showLoading(context);
+      final success = await controller.eksekusiTutupBuku();
+      if (context.mounted) {
+        Navigator.pop(context); // Tutup loading
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Tutup buku berhasil! Data telah diarsipkan."),
+            ),
+          );
+        } else {
+          _showError(
+            context,
+            "Gagal melakukan tutup buku. Pastikan audit sudah selesai.",
+          );
+        }
+      }
+    }
+  }
+
+  // =======================================================================
+  // DIALOG PICKER PERIODE (UX UPDATE)
+  // =======================================================================
+
+  Future<void> _pickDaily(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    final initialDate = controller.activePeriod.dari;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      helpText: 'Pilih Tanggal Laporan',
+    );
+    if (picked != null) {
+      controller.setHarianSpesifik(picked);
+    }
+  }
+
+  Future<void> _pickMonth(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    int tempYear = controller.activePeriod.dari.year;
+    final pickedMonth = await showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            final now = DateTime.now();
+            return AlertDialog(
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () => setState(() => tempYear--),
+                  ),
+                  Text(
+                    '$tempYear',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: tempYear < now.year
+                        ? () => setState(() => tempYear++)
+                        : null,
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  itemCount: 12,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    childAspectRatio: 1.5,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                  ),
+                  itemBuilder: (context, index) {
+                    final isFuture =
+                        tempYear == now.year && (index + 1) > now.month;
+                    final months = [
+                      'Jan',
+                      'Feb',
+                      'Mar',
+                      'Apr',
+                      'Mei',
+                      'Jun',
+                      'Jul',
+                      'Ags',
+                      'Sep',
+                      'Okt',
+                      'Nov',
+                      'Des',
+                    ];
+                    return InkWell(
+                      onTap: isFuture
+                          ? null
+                          : () => Navigator.pop(ctx, index + 1),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isFuture
+                              ? Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                    .withValues(alpha: 0.3)
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          months[index],
+                          style: TextStyle(
+                            color: isFuture
+                                ? Theme.of(context).disabledColor
+                                : Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (pickedMonth != null) {
+      controller.setBulananSpesifik(tempYear, pickedMonth);
+    }
+  }
+
+  Future<void> _pickYear(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    final currentYear = controller.activePeriod.dari.year;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text(
+            'Pilih Tahun Laporan',
+            style: TextStyle(fontSize: 16),
+          ),
+          content: SizedBox(
+            width: 300,
+            height: 300,
+            child: YearPicker(
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+              selectedDate: DateTime(currentYear),
+              onChanged: (DateTime dateTime) {
+                Navigator.pop(ctx, dateTime.year);
+              },
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null) {
+      controller.setTahunanSpesifik(picked);
+    }
+  }
+
+  // --- EXPORT HANDLERS ---
+  Future<void> _handlePdfExport(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    _showLoading(context);
+    try {
+      final metadata = await controller.getExportMetadata();
+      final fullTransaksi = await controller.getFullTransaksiForExport();
+      final lossLogs = await controller.getLossLogsForExport();
+      final correctionLogs = await controller
+          .getCorrectionLogsForExport(); // 🟢 Ambil Koreksi Stok
+
+      final file = await LaporanExporter.generatePDF(
+        judul: 'Laporan Keuangan - ${metadata['periode']}',
+        metadata: metadata,
+        ringkasan: controller.ringkasan,
+        transaksiList: fullTransaksi,
+        lossLogs: lossLogs,
+        correctionLogs: correctionLogs, // 🟢 Kirim ke PDF
+      );
+
+      if (context.mounted) Navigator.pop(context);
+      await LaporanExporter.shareFile(file);
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
+        _showError(context, 'Gagal mengekspor PDF: $e');
+      }
+    }
+  }
+
+  Future<void> _handleCsvExport(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    _showLoading(context);
+    try {
+      final flatTransaksi = await controller.getFlatTransaksiForCsv();
+      final file = await LaporanExporter.generateCSV(flatTransaksi);
+
+      if (context.mounted) Navigator.pop(context);
+      await LaporanExporter.shareFile(file);
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
+        _showError(context, 'Gagal mengekspor CSV: $e');
+      }
+    }
+  }
+
+  Future<void> _handleXlsxExport(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    _showLoading(context);
+    try {
+      final metadata = await controller.getExportMetadata();
+      final fullTransaksi = await controller.getFullTransaksiForExport();
+      final flatTransaksi = await controller.getFlatTransaksiForCsv();
+      final lossLogs = await controller.getLossLogsForExport();
+      final auditSessions = await controller.getAuditSessionsForExport();
+      final correctionLogs = await controller
+          .getCorrectionLogsForExport(); // 🟢 Ambil Koreksi Stok
+
+      final file = await LaporanExporter.generateXLSX(
+        metadata: metadata,
+        ringkasan: controller.ringkasan,
+        transaksiList: fullTransaksi,
+        flatTransaksiList: flatTransaksi,
+        lossLogs: lossLogs,
+        auditSessions: auditSessions,
+        correctionLogs: correctionLogs, // 🟢 Kirim ke Excel
+      );
+
+      if (context.mounted) Navigator.pop(context);
+      await LaporanExporter.shareFile(file);
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
+        _showError(context, 'Gagal mengekspor XLSX: $e');
+      }
+    }
+  }
+
+  Future<void> _handleWaExport(
+    BuildContext context,
+    LaporanController controller,
+  ) async {
+    try {
+      final pesan = controller.generateWaDetail();
+      await LaporanExporter.shareViaWhatsApp(pesan);
+    } catch (e) {
+      if (context.mounted) {
+        _showError(context, 'Gagal membuka WhatsApp: $e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<LaporanController>();
+
+    return Scaffold(
+      body: SafeArea(
+        // opsional, agar aman dari notch/status bar
+        child: Column(
+          children: [
+            // ✅ Header laporan yang benar, langsung di dalam body
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 8.0,
+              ),
+              child: CustomHeader(
+                title: "Laporan",
+                subtitle: controller.activePeriod.labelDisplay,
+                // 🟢 Slot indikator (misal ikon kalender + label periode)
+                // indicators: Row(
+                //   children: [
+                //     Icon(
+                //       Icons.calendar_today,
+                //       size: 16,
+                //       color: Theme.of(context).colorScheme.primary,
+                //     ),
+                //     const SizedBox(width: 4),
+                //     Text(
+                //       controller.activePeriod.labelDisplay,
+                //       style: const TextStyle(
+                //         fontSize: 12,
+                //         fontWeight: FontWeight.w500,
+                //       ),
+                //     ),
+                //   ],
+                // ),
+
+                // 🟢 Slot indikator (Interaktif / Bisa Diklik)
+                indicators: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      if (controller.activePeriod.isBulanan) {
+                        _pickMonth(context, controller);
+                      } else if (controller.activePeriod.isTahunan) {
+                        _pickYear(context, controller);
+                      } else {
+                        // Secara default jika Harian / Custom
+                        _pickDaily(context, controller);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_month,
+                            size: 14,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            controller.activePeriod.labelDisplay,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 16,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onPrimaryContainer,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Tombol aksi (refresh)
+                actionButton: IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () => controller.refreshDataAktif(),
+                ),
+                // customButton bisa dipakai untuk tombol lain (misal filter)
+              ),
+            ),
+
+            // 🟢 1. Filter Switcher Periode (Harian / Bulanan / Tahunan)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
+              child: SegmentedButton<PeriodFilter>(
+                segments: const [
+                  ButtonSegment(
+                    value: PeriodFilter.hariIni,
+                    label: Text('Harian'),
+                    icon: Icon(Icons.today, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: PeriodFilter.bulanan,
+                    label: Text('Bulanan'),
+                    icon: Icon(Icons.calendar_view_month, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: PeriodFilter.tahunan,
+                    label: Text('Tahunan'),
+                    icon: Icon(Icons.calendar_today, size: 16),
+                  ),
+                ],
+                selected: {
+                  // Cek tipe filter yang sedang aktif di controller
+                  if (controller.activePeriod.isBulanan)
+                    PeriodFilter.bulanan
+                  else if (controller.activePeriod.isTahunan)
+                    PeriodFilter.tahunan
+                  else
+                    PeriodFilter.hariIni,
+                },
+                onSelectionChanged: (Set<PeriodFilter> newSelection) {
+                  final filter = newSelection.first;
+                  controller.setPeriod(filter);
+                },
+                style: const ButtonStyle(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Isi utama laporan
+            Expanded(
+              child: controller.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: () => controller.refreshDataAktif(),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16.0),
+
+                        // 🟢 Render kondisional: Bulanan, Tahunan, atau Harian
+                        child: controller.activePeriod.isBulanan
+                            ? MonthlyLaporanView(
+                                dateLabel: controller.isPeriodClosed
+                                    ? '${controller.activePeriod.labelDisplay} (Arsip)'
+                                    : controller.activePeriod.labelDisplay,
+                                ringkasan: controller.ringkasan,
+                                topProducts: controller.topProdukList,
+                                dailySummaries: controller.dailySummaries,
+                                canTutupBuku: controller.canTutupBuku,
+                                isPeriodClosed: controller.isPeriodClosed,
+                                onPrevMonth: () => controller.navigasiBulan(-1),
+                                onNextMonth: () => controller.navigasiBulan(1),
+                                onTutupBuku: () =>
+                                    _showTutupBukuDialog(context, controller),
+                                onPdfPressed: () =>
+                                    _handlePdfExport(context, controller),
+                                onWaPressed: () =>
+                                    _handleWaExport(context, controller),
+                                onCsvPressed: () =>
+                                    _handleCsvExport(context, controller),
+                                onXlsxPressed: () =>
+                                    _handleXlsxExport(context, controller),
+                              )
+                            : controller.activePeriod.isTahunan
+                            ? YearlyLaporanView(
+                                dateLabel: controller.activePeriod.labelDisplay,
+                                ringkasan: controller.ringkasan,
+                                topProducts: controller.topProdukList,
+                                monthlySummaries: controller
+                                    .monthlySummaries, // 🟢 Data grafik 12 bulan
+                                onPrevYear: () => controller.navigasiTahun(-1),
+                                onNextYear: () => controller.navigasiTahun(1),
+                                onPdfPressed: () =>
+                                    _handlePdfExport(context, controller),
+                                onWaPressed: () =>
+                                    _handleWaExport(context, controller),
+                                onCsvPressed: () =>
+                                    _handleCsvExport(context, controller),
+                                onXlsxPressed: () =>
+                                    _handleXlsxExport(context, controller),
+                              )
+                            : DailyDashboardView(
+                                dateLabel: controller.activePeriod.labelDisplay,
+                                ringkasan: controller.ringkasan,
+                                transactions: controller.transaksiList,
+                                topProdukList: controller.topProdukList,
+                                peakHoursData: controller.peakHoursData,
+                                lowStockProducts: controller.lowStockProducts,
+                                onPdfPressed: () =>
+                                    _handlePdfExport(context, controller),
+                                onWaPressed: () =>
+                                    _handleWaExport(context, controller),
+                                onCsvPressed: () =>
+                                    _handleCsvExport(context, controller),
+                                onXlsxPressed: () =>
+                                    _handleXlsxExport(context, controller),
+                                onAuditPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const AuditListScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

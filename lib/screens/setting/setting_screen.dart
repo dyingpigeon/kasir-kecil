@@ -1,16 +1,19 @@
 // lib/screens/setting/setting_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:kasir_kecil/controllers/cloud_sync_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:kasir_kecil/controllers/app_setting_controller.dart';
 import 'package:kasir_kecil/utils/printer_manager.dart';
 import 'package:kasir_kecil/widgets/card.dart';
 import 'package:kasir_kecil/widgets/header.dart';
+import 'edit_profil_toko_screen.dart';
 import 'package:kasir_kecil/services/local/notification_service.dart';
 import 'printer_screen.dart';
 import 'backup_data_screen.dart';
 import 'security_screen.dart';
 import 'notifcation_screen.dart';
+import 'default_payment_screen.dart'; // Import screen default pembayaran
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -26,6 +29,9 @@ class _SettingScreenState extends State<SettingScreen> {
   void initState() {
     super.initState();
     _checkPrinterStatus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppSettingController>().loadAllSettings();
+    });
   }
 
   void _checkPrinterStatus() {
@@ -38,6 +44,15 @@ class _SettingScreenState extends State<SettingScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final controller = context.watch<AppSettingController>();
+    final cloudSync = context.watch<CloudSyncController>();
+
+    final bool isLoggedIn = cloudSync.isLoggedIn;
+    final String profileTitle = isLoggedIn
+        ? cloudSync.userEmail
+        : 'Belum Terhubung';
+    final String profileSubtitle = isLoggedIn
+        ? 'Terhubung dengan Google Drive'
+        : 'Ketuk untuk sinkronisasi akun Google';
 
     return Scaffold(
       body: SafeArea(
@@ -76,14 +91,14 @@ class _SettingScreenState extends State<SettingScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final hasGoogleAccount =
-                      controller.googleAccountEmail.isNotEmpty;
-                  final profileTitle = hasGoogleAccount
-                      ? controller.googleAccountName
-                      : 'Belum Terhubung';
-                  final profileSubtitle = hasGoogleAccount
-                      ? controller.googleAccountEmail
-                      : 'Ketuk untuk sinkronisasi akun Google';
+                  // final hasGoogleAccount =
+                  //     controller.googleAccountEmail.isNotEmpty;
+                  // final profileTitle = hasGoogleAccount
+                  //     ? controller.googleAccountName
+                  //     : 'Belum Terhubung';
+                  // final profileSubtitle = hasGoogleAccount
+                  //     ? controller.googleAccountEmail
+                  //     : 'Ketuk untuk sinkronisasi akun Google';
 
                   return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
@@ -101,7 +116,7 @@ class _SettingScreenState extends State<SettingScreen> {
                           title: profileTitle,
                           subtitle: profileSubtitle,
                           leadingIcon: Icons.account_circle_outlined,
-                          leadingIconColor: hasGoogleAccount
+                          leadingIconColor: isLoggedIn
                               ? colorScheme.primary
                               : colorScheme.error,
                           trailing: Icon(
@@ -123,13 +138,40 @@ class _SettingScreenState extends State<SettingScreen> {
                         const SizedBox(height: 24),
 
                         // TOKO
-                        _buildSectionTitle('TOKO', colorScheme),
+                        _buildSectionTitle('TOKO & TRANSAKSI', colorScheme),
                         _buildSettingTile(
                           colorScheme: colorScheme,
                           icon: Icons.storefront,
                           title: 'Profil toko',
                           subtitle: controller.storeName,
-                          onTap: () {},
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const EditProfilTokoScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 6),
+
+                        // ── TAMBAHKAN TILE DEFAULT PEMBAYARAN DI SINI ──
+                        _buildSettingTile(
+                          colorScheme: colorScheme,
+                          icon: Icons.payment,
+                          title: 'Default Pembayaran',
+                          subtitle:
+                              'Metode utama: ${controller.defaultPaymentMethodName.toUpperCase()}',
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const DefaultPaymentSettingScreen(),
+                              ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 24),
 
@@ -208,18 +250,17 @@ class _SettingScreenState extends State<SettingScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // APLIKASI
-                        _buildSectionTitle('APLIKASI', colorScheme),
-                        _buildSettingTile(
-                          colorScheme: colorScheme,
-                          icon: Icons.tune,
-                          title: 'Preferensi aplikasi',
-                          subtitle:
-                              'Format: ${controller.dateFormat} | Mata Uang: ${controller.currencySymbol}',
-                          onTap: () {},
-                        ),
-                        const SizedBox(height: 40),
-
+                        // // APLIKASI
+                        // _buildSectionTitle('APLIKASI', colorScheme),
+                        // _buildSettingTile(
+                        //   colorScheme: colorScheme,
+                        //   icon: Icons.tune,
+                        //   title: 'Preferensi aplikasi',
+                        //   subtitle:
+                        //       'Format: ${controller.dateFormat} | Mata Uang: ${controller.currencySymbol}',
+                        //   onTap: () {},
+                        // ),
+                        // const SizedBox(height: 40),
                         Center(
                           child: Text(
                             'Kasir Digital ${controller.storeName} - v1.0.0',

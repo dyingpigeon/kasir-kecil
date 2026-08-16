@@ -1,5 +1,3 @@
-// lib/controllers/session_controller.dart
-
 import 'package:flutter/material.dart';
 import 'package:kasir_kecil/database/database_helper.dart';
 
@@ -11,7 +9,7 @@ enum StatusSesi {
   /// Belum dicek ke DB (loading awal)
   loading,
 
-  /// Tidak ada sesi sama sekali (fresh install / pertama kali)
+  /// Tidak ada sesi sama sekali (fresh install / belum buka toko)
   belumAdaSesi,
 
   /// Sesi open dan aktif — kasir bisa transaksi
@@ -22,13 +20,6 @@ enum StatusSesi {
 
   /// Sesi lama ditemukan tidak ditutup — tunggu keputusan user
   sesiTidakDitutup,
-
-  /// Grace period aktif — sesi lama belum ditutup,
-  /// tapi user sudah buka sesi baru
-  gracePeriod,
-
-  /// Grace period habis — kasir diblokir sampai tutup sesi lama
-  gracePeriodHabis,
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -44,7 +35,7 @@ class SessionController extends ChangeNotifier {
 
   // State tutup hari (stepper)
   int _stepTutup = 0;
-  double? _kasFisikInput;
+  int? _kasFisikInput;
   String? _catatanSelisih;
   String? _catatanHari;
 
@@ -55,31 +46,21 @@ class SessionController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   int get stepTutup => _stepTutup;
 
-  bool get isKasirAktif =>
-      _status == StatusSesi.aktif || _status == StatusSesi.gracePeriod;
-
-  bool get isGracePeriodAktif => _status == StatusSesi.gracePeriod;
+  bool get isKasirAktif => _status == StatusSesi.aktif;
 
   int get sesiAktifId => (_sesiAktif?['id'] as num?)?.toInt() ?? 0;
 
-  int get graceCount => (_sesiAktif?['grace_trx_count'] as num?)?.toInt() ?? 0;
-
-  int get graceLimit => (_sesiAktif?['grace_trx_limit'] as num?)?.toInt() ?? 3;
-
-  int get graceSisa => (graceLimit - graceCount).clamp(0, graceLimit);
-
-  double get modalAwalKas =>
-      (_sesiAktif?['modal_awal_kas'] as num?)?.toDouble() ?? 0.0;
+  int get modalAwalKas => (_sesiAktif?['modal_awal_kas'] as num?)?.toInt() ?? 0;
 
   // ─── Computed untuk tutup hari ──────────────────────────────
-  double? _ekspektasiKas;
+  int? _ekspektasiKas;
   Map<String, dynamic>? _snapshotSesi;
 
-  double? get ekspektasiKas => _ekspektasiKas;
-  double? get kasFisikInput => _kasFisikInput;
+  int? get ekspektasiKas => _ekspektasiKas;
+  int? get kasFisikInput => _kasFisikInput;
   Map<String, dynamic>? get snapshotSesi => _snapshotSesi;
 
-  double get selisihKas {
+  int get selisihKas {
     if (_kasFisikInput == null || _ekspektasiKas == null) return 0;
     return _kasFisikInput! - _ekspektasiKas!;
   }
@@ -92,6 +73,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> inisialisasi() async {
     _status = StatusSesi.loading;
+    debugPrint("inisialisasi dari controller");
     notifyListeners();
 
     try {
@@ -102,19 +84,7 @@ class SessionController extends ChangeNotifier {
 
       if (sesiAktif != null) {
         _sesiAktif = sesiAktif;
-        final isGrace = (sesiAktif['is_grace_period'] as num?)?.toInt() == 1;
-
-        if (isGrace) {
-          // Cek apakah grace period sudah habis
-          final habis = await session.isGracePeriodHabis(
-            (sesiAktif['id'] as num).toInt(),
-          );
-          _status = habis
-              ? StatusSesi.gracePeriodHabis
-              : StatusSesi.gracePeriod;
-        } else {
-          _status = StatusSesi.aktif;
-        }
+        _status = StatusSesi.aktif;
         notifyListeners();
         return;
       }
@@ -153,20 +123,16 @@ class SessionController extends ChangeNotifier {
 
       // Baca setting
       final kasModel = await setting.get('kas_model') ?? 'auto';
-      final graceLimit =
-          int.tryParse(await setting.get('grace_period_limit') ?? '3') ?? 3;
 
       // Hitung modal awal
-      double modalAwal = 0;
+      int modalAwal = 0;
       if (kasModel == 'auto') {
         modalAwal = await session.getKasAkhirSesiSebelumnya();
       }
-      // Kalau 'manual', modal diisi 0 dulu — nanti ada dialog input di UI
 
       final sessionId = await session.bukaSesi(
         modalAwalKas: modalAwal,
         modalAwalSumber: kasModel,
-        graceTrxLimit: graceLimit,
       );
 
       _sesiAktif = await session.getSesiById(sessionId);
@@ -180,20 +146,16 @@ class SessionController extends ChangeNotifier {
   }
 
   /// Buka sesi dengan modal manual (untuk setting kas_model = 'manual').
-  Future<void> bukaTokoManual(double modalAwal) async {
+  Future<void> bukaTokoManual(int modalAwal) async {
     _isLoading = true;
     notifyListeners();
 
     try {
       final session = DatabaseHelperNew.instance.session;
-      final setting = DatabaseHelperNew.instance.setting;
-      final graceLimit =
-          int.tryParse(await setting.get('grace_period_limit') ?? '3') ?? 3;
 
       final sessionId = await session.bukaSesi(
         modalAwalKas: modalAwal,
         modalAwalSumber: 'manual',
-        graceTrxLimit: graceLimit,
       );
 
       _sesiAktif = await session.getSesiById(sessionId);
@@ -221,84 +183,12 @@ class SessionController extends ChangeNotifier {
     if (_sesiTidakDitutup == null) return;
     _sesiAktif = _sesiTidakDitutup;
     _sesiTidakDitutup = null;
-
-    final isGrace = (_sesiAktif!['is_grace_period'] as num?)?.toInt() == 1;
-    if (isGrace) {
-      final habis = await DatabaseHelperNew.instance.session.isGracePeriodHabis(
-        sesiAktifId,
-      );
-      _status = habis ? StatusSesi.gracePeriodHabis : StatusSesi.gracePeriod;
-    } else {
-      _status = StatusSesi.aktif;
-    }
-    notifyListeners();
-  }
-
-  /// User pilih "Buka hari baru" — sesi lama di-grace-period,
-  /// buka sesi baru dengan flag grace.
-  Future<void> bukaHariBaruDenganGrace() async {
-    if (_sesiTidakDitutup == null) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final session = DatabaseHelperNew.instance.session;
-      final setting = DatabaseHelperNew.instance.setting;
-      final graceLimit =
-          int.tryParse(await setting.get('grace_period_limit') ?? '3') ?? 3;
-
-      // Sesi lama tetap 'open' — akan diselesaikan user nanti lewat flow tutup hari
-      // Buka sesi baru dengan flag grace period
-      final kasModel = await setting.get('kas_model') ?? 'auto';
-      double modalAwal = 0;
-      if (kasModel == 'auto') {
-        modalAwal = await session.getKasAkhirSesiSebelumnya();
-      }
-
-      final sessionId = await session.bukaSesi(
-        modalAwalKas: modalAwal,
-        modalAwalSumber: kasModel,
-        graceTrxLimit: graceLimit,
-        isGracePeriod: true,
-      );
-
-      _sesiAktif = await session.getSesiById(sessionId);
-      _sesiTidakDitutup = _sesiTidakDitutup; // tetap simpan untuk tutup nanti
-      _status = StatusSesi.gracePeriod;
-    } catch (e) {
-      debugPrint('SessionController.bukaHariBaruDenganGrace error: $e');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  // 4. GRACE PERIOD — dipanggil dari KasirController setiap transaksi
-  // ═══════════════════════════════════════════════════════════════
-
-  /// Tambah hitungan grace period. Dipanggil setelah transaksi berhasil.
-  Future<void> tambahGraceTrx() async {
-    if (!isGracePeriodAktif) return;
-
-    await DatabaseHelperNew.instance.session.tambahGraceTrxCount(sesiAktifId);
-
-    // Refresh sesi aktif
-    _sesiAktif = await DatabaseHelperNew.instance.session.getSesiById(
-      sesiAktifId,
-    );
-
-    final habis = await DatabaseHelperNew.instance.session.isGracePeriodHabis(
-      sesiAktifId,
-    );
-    if (habis) {
-      _status = StatusSesi.gracePeriodHabis;
-    }
+    _status = StatusSesi.aktif;
     notifyListeners();
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // 5. TUTUP HARI — STEPPER STATE
+  // 4. TUTUP HARI — STEPPER STATE
   // ═══════════════════════════════════════════════════════════════
 
   /// Mulai flow tutup hari — load data yang dibutuhkan.
@@ -332,7 +222,7 @@ class SessionController extends ChangeNotifier {
 
   // ── Step 1: Cek Kas ──────────────────────────────────────────
 
-  void setKasFisikInput(double nominal) {
+  void setKasFisikInput(int nominal) {
     _kasFisikInput = nominal;
     notifyListeners();
   }
@@ -351,8 +241,6 @@ class SessionController extends ChangeNotifier {
     }
     return true;
   }
-
-  // ── Step 2: Ringkasan (read-only, tidak ada input) ───────────
 
   // ── Step 3: Catatan Hari (opsional) ─────────────────────────
 
@@ -374,7 +262,7 @@ class SessionController extends ChangeNotifier {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // 6. EKSEKUSI TUTUP HARI
+  // 5. EKSEKUSI TUTUP HARI
   // ═══════════════════════════════════════════════════════════════
 
   /// Eksekusi tutup hari — dipanggil di step 4 (konfirmasi).
@@ -421,7 +309,7 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Tutup sesi lama yang tidak ditutup (dari grace period flow).
+  /// Tutup sesi lama yang tidak ditutup.
   Future<bool> eksekusiTutupSesiLama() async {
     if (_sesiTidakDitutup == null) return false;
 
@@ -451,14 +339,7 @@ class SessionController extends ChangeNotifier {
       }
 
       _sesiTidakDitutup = null;
-
-      // Setelah sesi lama ditutup, kalau sesi aktif sekarang grace period
-      // → ubah status jadi aktif normal
-      if (_sesiAktif != null) {
-        _status = StatusSesi.aktif;
-      } else {
-        _status = StatusSesi.belumAdaSesi;
-      }
+      _status = StatusSesi.belumAdaSesi;
 
       return true;
     } catch (e) {

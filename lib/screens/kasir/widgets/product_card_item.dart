@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:kasir_kecil/widgets/card.dart'; // Impor base card bawaan proyek Anda
 
 class ProductCardItem extends StatefulWidget {
@@ -72,6 +73,14 @@ class _ProductCardItemState extends State<ProductCardItem> {
     super.dispose();
   }
 
+  String _fmt(num angka) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(angka);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -79,7 +88,7 @@ class _ProductCardItemState extends State<ProductCardItem> {
 
     return BaseProductCard(
       title: widget.name,
-      subtitle: "Stok: ${widget.price} · ${widget.stock} · ${widget.unit}",
+      subtitle: "${widget.price} · ${widget.stock} · ${widget.unit}",
       leadingIcon: widget.iconData,
       leadingIconColor: widget.iconColor,
       onTap: widget.onAddTap,

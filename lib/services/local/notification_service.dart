@@ -30,6 +30,23 @@ class NotificationService {
   static const String _channelIdPeringatan = 'kasir_kecil_peringatan';
   static const String _channelIdReminder = 'kasir_kecil_reminder';
 
+  // Future<void> init() async {
+  //   if (_isInitialized) return;
+
+  //   tzData.initializeTimeZones();
+  //   tz.setLocalLocation(tz.getLocation('Asia/Pontianak'));
+
+  //   const androidSettings = AndroidInitializationSettings(
+  //     '@mipmap/ic_launcher',
+  //   );
+  //   const initSettings = InitializationSettings(android: androidSettings);
+
+  //   await _plugin.initialize(settings: initSettings);
+  //   await _buatNotificationChannels();
+
+  //   _isInitialized = true;
+  // }
+
   Future<void> init() async {
     if (_isInitialized) return;
 
@@ -41,8 +58,15 @@ class NotificationService {
     );
     const initSettings = InitializationSettings(android: androidSettings);
 
+    // Inisialisasi plugin
     await _plugin.initialize(settings: initSettings);
+
+    // Buat channel wajib untuk Android 8+
     await _buatNotificationChannels();
+
+    // 💡 TAMBAHAN BARU: Otomatis minta izin notifikasi saat inisialisasi
+    // Ini akan memunculkan pop-up "Allow app to send you notifications?" di Android 13+
+    await mintaIzinNotifikasi();
 
     _isInitialized = true;
   }

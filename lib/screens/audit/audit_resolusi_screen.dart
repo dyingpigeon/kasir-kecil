@@ -19,6 +19,9 @@ class AuditResolusiScreen extends StatefulWidget {
 class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
   late final ProdukController _produkController;
 
+  /// Simpan ID item yang sudah di‑resolve secara lokal
+  final Set<int> _resolvedItemIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -26,20 +29,35 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
   }
 
   bool _isResolved(Map<String, dynamic> item) {
-    final updated = _produkController.activeAuditItems
-        .where((i) => i['id'] == item['id'])
-        .firstOrNull;
-    return (updated?['resolved'] as int? ?? 0) == 1;
+    return _resolvedItemIds.contains(item['id'] as int);
   }
 
-  int get _jumlahBelumResolved => _produkController.activeAuditItems
-      .where(
-        (i) =>
-            i['status'] == 'checked' &&
-            (i['qty_diff'] as num? ?? 0) != 0 &&
-            (i['resolved'] as int? ?? 0) == 0,
-      )
+  int get _jumlahBelumResolved => widget.itemsSelisih
+      .where((i) => !_resolvedItemIds.contains(i['id'] as int))
       .length;
+
+  /// Mencegah keluar sebelum semua selisih di‑resolve
+  Future<bool> _onWillPop() async {
+    if (_jumlahBelumResolved == 0) return true;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Belum Semua Terselesaikan'),
+        content: Text(
+          'Masih ada $_jumlahBelumResolved produk yang belum diberi alasan '
+          'perbedaan stok. Harap selesaikan semua selisih sebelum keluar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK, Saya Selesaikan'),
+          ),
+        ],
+      ),
+    );
+    return false; // Jangan izinkan keluar
+  }
 
   Future<void> _tampilkanBottomSheet(Map<String, dynamic> item) async {
     final colorScheme = Theme.of(context).colorScheme;
@@ -49,7 +67,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
     final unit = item['unit'] ?? 'pcs';
     final alasanController = TextEditingController();
 
-    // Warna untuk stok kurang/lebih
     final diffColor = isKurang ? colorScheme.tertiary : colorScheme.primary;
     final diffBgColor = isKurang
         ? colorScheme.tertiaryContainer.withOpacity(0.4)
@@ -91,9 +108,13 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                       : alasanController.text.trim(),
                 );
 
+                // ✅ Tandai sebagai resolved secara lokal
+                setState(() {
+                  _resolvedItemIds.add(item['id'] as int);
+                });
+
                 if (context.mounted) {
-                  Navigator.pop(context);
-                  setState(() {}); // refresh list
+                  Navigator.pop(context); // Tutup bottom sheet
                 }
               } catch (e) {
                 if (context.mounted) {
@@ -120,7 +141,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Handle
                   Center(
                     child: Container(
                       width: 40,
@@ -132,8 +152,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Judul produk
                   Text(
                     productName,
                     style: TextStyle(
@@ -143,8 +161,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-
-                  // Info selisih
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -179,8 +195,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Input alasan
                   Text(
                     isKurang ? 'Alasan *' : 'Alasan (opsional)',
                     style: TextStyle(
@@ -221,8 +235,6 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
                     onChanged: (_) => setSheetState(() {}),
                   ),
                   const SizedBox(height: 20),
-
-                  // Tombol aksi
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
@@ -267,148 +279,177 @@ class _AuditResolusiScreenState extends State<AuditResolusiScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final allowed = await _onWillPop();
+        if (allowed && context.mounted) {
+          Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
         backgroundColor: colorScheme.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new,
-            size: 18,
-            color: colorScheme.onSurface,
+        appBar: AppBar(
+          backgroundColor: colorScheme.surface,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(
+              Icons.arrow_back_ios_new,
+              size: 18,
+              color: colorScheme.onSurface,
+            ),
+            onPressed: () async {
+              final allowed = await _onWillPop();
+              if (allowed && context.mounted) {
+                Navigator.pop(context);
+              }
+            },
           ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Resolusi Selisih',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
+          title: Text(
+            'Resolusi Selisih',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
+            ),
           ),
+          centerTitle: true,
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                final allowed = await _onWillPop();
+                if (allowed && context.mounted) {
+                  Navigator.pop(context);
+                }
+              },
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Selesai'),
+              style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
+            ),
+          ],
         ),
-        centerTitle: true,
-      ),
-      body: ListenableBuilder(
-        listenable: _produkController,
-        builder: (context, _) {
-          final items = widget.itemsSelisih;
-
-          return Column(
-            children: [
-              // Info banner
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                color: colorScheme.surfaceContainerLow,
-                child: Text(
-                  '$_jumlahBelumResolved dari ${items.length} produk belum diselesaikan',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+        body: Column(
+          children: [
+            // Info banner
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              color: colorScheme.surfaceContainerLow,
+              child: Text(
+                '$_jumlahBelumResolved dari ${widget.itemsSelisih.length} produk belum diselesaikan',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: widget.itemsSelisih.length,
+                itemBuilder: (context, index) {
+                  final item = widget.itemsSelisih[index];
+                  final qtyDiff = (item['qty_diff'] as num).toDouble();
+                  final isKurang = qtyDiff < 0;
+                  final resolved = _isResolved(item);
+                  final unit = item['unit'] ?? 'pcs';
 
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    final qtyDiff = (item['qty_diff'] as num).toDouble();
-                    final isKurang = qtyDiff < 0;
-                    final resolved = _isResolved(item);
-                    final unit = item['unit'] ?? 'pcs';
+                  final Color borderColor;
+                  final Color textColor;
+                  final Widget? trailing;
 
-                    // Tentukan warna berdasarkan status dan selisih
-                    final Color borderColor;
-                    final Color textColor;
-                    final Widget? trailing;
-
-                    if (resolved) {
-                      borderColor = colorScheme.primary.withOpacity(0.4);
-                      textColor = colorScheme.primary;
-                      trailing = Icon(
-                        Icons.check_circle,
-                        color: colorScheme.primary,
-                      );
-                    } else {
-                      borderColor = colorScheme.outlineVariant;
-                      textColor = isKurang
-                          ? colorScheme.tertiary
-                          : colorScheme.primary;
-                      trailing = Icon(
-                        Icons.chevron_right,
-                        color: colorScheme.onSurfaceVariant,
-                      );
-                    }
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: borderColor),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        title: Text(
-                          item['product_name'] ?? 'Produk',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: resolved
-                                ? colorScheme.onSurfaceVariant
-                                : colorScheme.onSurface,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Selisih ${qtyDiff > 0 ? "+" : ""}${qtyDiff.toInt()} $unit',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: textColor,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        trailing: trailing,
-                        onTap: resolved
-                            ? null
-                            : () => _tampilkanBottomSheet(item),
-                      ),
+                  if (resolved) {
+                    borderColor = colorScheme.primary.withOpacity(0.4);
+                    textColor = colorScheme.primary;
+                    trailing = Icon(
+                      Icons.check_circle,
+                      color: colorScheme.primary,
                     );
-                  },
-                ),
-              ),
+                  } else {
+                    borderColor = colorScheme.outlineVariant;
+                    textColor = isKurang
+                        ? colorScheme.tertiary
+                        : colorScheme.primary;
+                    trailing = Icon(
+                      Icons.chevron_right,
+                      color: colorScheme.onSurfaceVariant,
+                    );
+                  }
 
-              // Tombol selesai
-              if (_jumlahBelumResolved == 0)
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('Semua Selesai — Tutup'),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: colorScheme.primary,
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: borderColor),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      title: Text(
+                        item['product_name'] ?? 'Produk',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: resolved
+                              ? colorScheme.onSurfaceVariant
+                              : colorScheme.onSurface,
                         ),
                       ),
+                      subtitle: Text(
+                        'Selisih ${qtyDiff > 0 ? "+" : ""}${qtyDiff.toInt()} $unit',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: textColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      trailing: trailing,
+                      onTap: resolved
+                          ? null
+                          : () => _tampilkanBottomSheet(item),
+                    ),
+                  );
+                },
+              ),
+            ),
+            // Tombol Selesai bawah
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      final allowed = await _onWillPop();
+                      if (allowed && context.mounted) {
+                        Navigator.pop(context);
+                      }
+                    },
+                    icon: Icon(
+                      _jumlahBelumResolved == 0
+                          ? Icons.check_circle_outline
+                          : Icons.warning_amber_rounded,
+                    ),
+                    label: Text(
+                      _jumlahBelumResolved == 0
+                          ? 'Semua Selesai — Tutup'
+                          : 'Selesaikan Semua Selisih',
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: _jumlahBelumResolved == 0
+                          ? colorScheme.primary
+                          : colorScheme.tertiary,
                     ),
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

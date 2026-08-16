@@ -1,4 +1,5 @@
 import 'package:kasir_kecil/database/core/database_core.dart';
+import 'dart:convert';
 
 class LaporanQueries {
   // Format DateTime → 'yyyy-MM-dd HH:mm:ss'
@@ -149,10 +150,44 @@ class LaporanQueries {
   // ──────────────────────────────────────────────
   // TOP PRODUK
   // ──────────────────────────────────────────────
+  // Future<List<Map<String, dynamic>>> getTopProduk({
+  //   required DateTime dari,
+  //   required DateTime sampai,
+  // }) async {
+  //   final db = await DatabaseCore.instance.database;
+  //   return db.rawQuery(
+  //     '''
+  //     SELECT ti.product_name, ti.product_type,
+  //            SUM(ti.qty) as total_qty,
+  //            SUM(ti.subtotal) as total_omzet,
+  //            SUM(ti.total_hpp) as total_hpp
+  //     FROM transaction_items ti
+  //     JOIN transactions t ON t.id=ti.transaction_id
+  //     WHERE t.status='completed' AND t.created_at>=? AND t.created_at<=?
+  //     GROUP BY ti.product_name, ti.product_type
+  //     ORDER BY total_omzet DESC LIMIT 10
+  //   ''',
+  //     [_fmt(dari), _fmt(sampai)],
+  //   );
+  // }
+
+  // ──────────────────────────────────────────────
+  // TOP PRODUK
+  // ──────────────────────────────────────────────
   Future<List<Map<String, dynamic>>> getTopProduk({
     required DateTime dari,
     required DateTime sampai,
+    bool isPeriodClosed = false,
+    Map<String, dynamic>? closingData,
   }) async {
+    // 💡 Jika sudah tutup buku, ambil dari arsip JSON
+    if (isPeriodClosed &&
+        closingData != null &&
+        closingData['summary_json'] != null) {
+      final summary = jsonDecode(closingData['summary_json']);
+      return List<Map<String, dynamic>>.from(summary['top_products'] ?? []);
+    }
+
     final db = await DatabaseCore.instance.database;
     return db.rawQuery(
       '''
@@ -174,32 +209,69 @@ class LaporanQueries {
   // TRANSAKSI (PAGINASI)
   // ──────────────────────────────────────────────
 
-  
   Future<List<Map<String, dynamic>>> getTransaksiPage({
-    required DateTime dari,
-    required DateTime sampai,
+    // required DateTime dari,
+    // required DateTime sampai,
+    DateTime? dari, // 💡 Ubah jadi DateTime? (nullable)
+    DateTime? sampai,
     required String filter,
     required String search,
     required int limit,
     required int offset,
   }) async {
     final db = await DatabaseCore.instance.database;
-    String where = 'created_at>=? AND created_at<=?';
-    List<dynamic> args = [_fmt(dari), _fmt(sampai)];
+    // String where = 'created_at>=? AND created_at<=?';
+    // List<dynamic> args = [_fmt(dari), _fmt(sampai)];
 
-    if (filter == 'Lunas') {
-      where += " AND status='completed'";
-    } else if (filter == 'Void') {
-      where += " AND status='voided'";
+    // if (filter == 'Lunas') {
+    //   where += " AND status='completed'";
+    // } else if (filter == 'Void') {
+    //   where += " AND status='voided'";
+    // }
+    // if (search.isNotEmpty) {
+    //   where += ' AND invoice_number LIKE ?';
+    //   args.add('%$search%');
+    // }
+    // return db.query(
+    //   'transactions',
+    //   where: where,
+    //   whereArgs: args,
+    //   orderBy: 'created_at DESC',
+    //   limit: limit + 1, // ambil 1 lebih untuk cek hasMore
+    //   offset: offset,
+    // );
+
+    List<String> whereClauses = [];
+    List<dynamic> args = [];
+
+    // 1. Tambahkan kondisi rentang tanggal HANYA jika tanggal dikirim
+    if (dari != null && sampai != null) {
+      whereClauses.add('created_at >= ? AND created_at <= ?');
+      args.addAll([_fmt(dari), _fmt(sampai)]);
     }
+
+    // 2. Filter Status
+    if (filter == 'Lunas') {
+      whereClauses.add("status = 'completed'");
+    } else if (filter == 'Void') {
+      whereClauses.add("status = 'voided'");
+    }
+
+    // 3. Filter Search
     if (search.isNotEmpty) {
-      where += ' AND invoice_number LIKE ?';
+      whereClauses.add('invoice_number LIKE ?');
       args.add('%$search%');
     }
+
+    // Gabungkan kondisi WHERE jika ada
+    final String? whereString = whereClauses.isNotEmpty
+        ? whereClauses.join(' AND ')
+        : null;
+
     return db.query(
       'transactions',
-      where: where,
-      whereArgs: args,
+      where: whereString,
+      whereArgs: args.isNotEmpty ? args : null,
       orderBy: 'created_at DESC',
       limit: limit + 1, // ambil 1 lebih untuk cek hasMore
       offset: offset,
@@ -251,11 +323,39 @@ class LaporanQueries {
     };
   }
 
+  // Future<void> insertClosing({
+  //   required int year,
+  //   required int month,
+  //   required Map<String, dynamic> ringkasan,
+  //   required String stockSnapshotJson,
+  // }) async {
+  //   final db = await DatabaseCore.instance.database;
+  //   await db.insert('daily_closings', {
+  //     'period_year': year,
+  //     'period_month': month,
+  //     'closed_at': DateTime.now().toIso8601String(),
+  //     'total_transactions': ringkasan['total_transactions'],
+  //     'total_revenue': ringkasan['total_revenue'],
+  //     'total_hpp': ringkasan['total_hpp'],
+  //     'gross_profit': ringkasan['gross_profit'],
+  //     'total_loss': ringkasan['total_loss'],
+  //     'net_profit': ringkasan['net_profit'],
+  //     'stock_snapshot_json': stockSnapshotJson,
+  //     'summary_json': null,
+  //   });
+  // }
+
+  // ──────────────────────────────────────────────
+  // TUTUP BUKU
+  // ──────────────────────────────────────────────
+  // ... (getClosingData dan preCekTutupBuku biarkan seperti aslinya)
+
   Future<void> insertClosing({
     required int year,
     required int month,
     required Map<String, dynamic> ringkasan,
     required String stockSnapshotJson,
+    required String summaryJson, // 🟢 Tambahkan parameter ini
   }) async {
     final db = await DatabaseCore.instance.database;
     await db.insert('daily_closings', {
@@ -269,7 +369,7 @@ class LaporanQueries {
       'total_loss': ringkasan['total_loss'],
       'net_profit': ringkasan['net_profit'],
       'stock_snapshot_json': stockSnapshotJson,
-      'summary_json': null,
+      'summary_json': summaryJson, // 🟢 Simpan parameter ke kolom DB
     });
   }
 
@@ -538,28 +638,105 @@ class LaporanQueries {
   }
 
   /// Mengambil ringkasan transaksi harian (untuk chart/grafik)
+  // Future<List<Map<String, dynamic>>> getDailySummary({
+  //   required DateTime dari,
+  //   required DateTime sampai,
+  // }) async {
+  //   final db = await DatabaseCore.instance.database;
+
+  //   return db.rawQuery(
+  //     '''
+  //   SELECT
+  //     strftime('%Y-%m-%d', created_at) as tanggal,
+  //     COUNT(*) as jumlah_transaksi,
+  //     COALESCE(SUM(total_amount), 0) as total_omzet,
+  //     COALESCE(SUM(total_hpp), 0) as total_hpp,
+  //     COALESCE(SUM(gross_profit), 0) as laba_kotor,
+  //     COALESCE(SUM(discount_amount), 0) as total_diskon,
+  //     COALESCE(SUM(payment_amount), 0) as total_pembayaran
+  //   FROM transactions
+  //   WHERE status = 'completed'
+  //     AND created_at >= ?
+  //     AND created_at <= ?
+  //   GROUP BY tanggal
+  //   ORDER BY tanggal ASC
+  // ''',
+  //     [_fmt(dari), _fmt(sampai)],
+  //   );
+  // }
+
+  /// Mengambil ringkasan transaksi harian (untuk chart/grafik)
+  // Future<List<Map<String, dynamic>>> getDailySummary({
+  //   required DateTime dari,
+  //   required DateTime sampai,
+  //   bool isPeriodClosed = false,
+  //   Map<String, dynamic>? closingData,
+  // }) async {
+  //   // 💡 Jika sudah tutup buku, ambil dari arsip JSON
+  //   if (isPeriodClosed &&
+  //       closingData != null &&
+  //       closingData['summary_json'] != null) {
+  //     final summary = jsonDecode(closingData['summary_json']);
+  //     return List<Map<String, dynamic>>.from(summary['daily_summaries'] ?? []);
+  //   }
+
+  //   final db = await DatabaseCore.instance.database;
+
+  //   return db.rawQuery(
+  //     '''
+  //   SELECT
+  //     strftime('%Y-%m-%d', created_at) as date,
+  //     COUNT(*) as jumlah_transaksi,
+  //     COALESCE(SUM(total_amount), 0) as total_omzet,
+  //     'Rp ' || CAST(COALESCE(SUM(total_amount), 0) AS TEXT) as total,
+  //     COALESCE(SUM(total_hpp), 0) as total_hpp,
+  //     COALESCE(SUM(gross_profit), 0) as laba_kotor,
+  //     COALESCE(SUM(discount_amount), 0) as total_diskon,
+  //     COALESCE(SUM(payment_amount), 0) as total_pembayaran
+  //   FROM transactions
+  //   WHERE status = 'completed'
+  //     AND created_at >= ?
+  //     AND created_at <= ?
+  //   GROUP BY date
+  //   ORDER BY date ASC
+  // ''',
+  //     [_fmt(dari), _fmt(sampai)],
+  //   );
+  // }
+
+  /// Mengambil ringkasan transaksi harian (untuk chart/grafik)
   Future<List<Map<String, dynamic>>> getDailySummary({
     required DateTime dari,
     required DateTime sampai,
+    bool isPeriodClosed = false,
+    Map<String, dynamic>? closingData,
   }) async {
+    // Jika sudah tutup buku, ambil dari arsip JSON
+    if (isPeriodClosed &&
+        closingData != null &&
+        closingData['summary_json'] != null) {
+      final summary = jsonDecode(closingData['summary_json']);
+      return List<Map<String, dynamic>>.from(summary['daily_summaries'] ?? []);
+    }
+
     final db = await DatabaseCore.instance.database;
 
+    // 🟢 Kolom discount_amount dan payment_amount dihapus agar tidak error
     return db.rawQuery(
       '''
     SELECT 
-      strftime('%Y-%m-%d', created_at) as tanggal,
+      strftime('%Y-%m-%d', created_at) as date,
       COUNT(*) as jumlah_transaksi,
       COALESCE(SUM(total_amount), 0) as total_omzet,
+      'Rp ' || CAST(COALESCE(SUM(total_amount), 0) AS TEXT) as total,
       COALESCE(SUM(total_hpp), 0) as total_hpp,
-      COALESCE(SUM(gross_profit), 0) as laba_kotor,
-      COALESCE(SUM(discount_amount), 0) as total_diskon,
-      COALESCE(SUM(payment_amount), 0) as total_pembayaran
+      COALESCE(SUM(gross_profit), 0) as laba_kotor
     FROM transactions
     WHERE status = 'completed' 
       AND created_at >= ? 
       AND created_at <= ?
-    GROUP BY tanggal
-    ORDER BY tanggal ASC
+    GROUP BY date
+    ORDER BY date ASC
   ''',
       [_fmt(dari), _fmt(sampai)],
     );
@@ -567,6 +744,66 @@ class LaporanQueries {
 
   /// Export data transaksi untuk keperluan backup atau reporting eksternal.
   /// Format flat: satu baris per item transaksi.
+  // Future<List<Map<String, dynamic>>> exportTransaksiFlat({
+  //   required DateTime dari,
+  //   required DateTime sampai,
+  // }) async {
+  //   final db = await DatabaseCore.instance.database;
+
+  //   return db.rawQuery(
+  //     '''
+  //   SELECT
+  //     t.id as transaksi_id,
+  //     t.invoice_number,
+  //     t.status,
+  //     t.created_at as waktu_transaksi,
+  //     t.payment_method as metode_bayar,
+  //     t.total_amount as total_penjualan,
+  //     t.discount_amount as diskon,
+  //     t.gross_profit as laba_kotor,
+  //     ti.product_name as nama_produk,
+  //     ti.product_type as tipe_produk,
+  //     ti.sell_price as harga_jual,
+  //     ti.hpp_per_unit as hpp_satuan,
+  //     ti.qty as jumlah,
+  //     ti.subtotal as subtotal_item,
+  //     ti.total_hpp as total_hpp_item
+  //   FROM transactions t
+  //   JOIN transaction_items ti ON ti.transaction_id = t.id
+  //   WHERE t.created_at >= ? AND t.created_at <= ?
+  //   ORDER BY t.created_at DESC, ti.id ASC
+  // ''',
+  //     [_fmt(dari), _fmt(sampai)],
+  //   );
+  // }
+
+  // =======================================================================
+  // METADATA TOKO
+  // =======================================================================
+  Future<Map<String, String>> getStoreSettings() async {
+    final db = await DatabaseCore.instance.database;
+    final res = await db.query(
+      'app_settings',
+      where: "key IN ('store_name', 'store_address', 'store_phone')",
+    );
+
+    // Default / Fallback
+    Map<String, String> settings = {
+      'store_name': 'Toko Saya',
+      'store_address': '-',
+      'store_phone': '-',
+    };
+
+    for (var row in res) {
+      settings[row['key'] as String] = row['value'] as String? ?? '';
+    }
+    return settings;
+  }
+
+  // =======================================================================
+  // EXPORT TRANSAKSI FLAT (PERBAIKAN)
+  // =======================================================================
+  /// Export data transaksi untuk CSV & Sheet Analisis
   Future<List<Map<String, dynamic>>> exportTransaksiFlat({
     required DateTime dari,
     required DateTime sampai,
@@ -580,22 +817,542 @@ class LaporanQueries {
       t.invoice_number,
       t.status,
       t.created_at as waktu_transaksi,
-      t.payment_method as metode_bayar,
       t.total_amount as total_penjualan,
-      t.discount_amount as diskon,
-      t.gross_profit as laba_kotor,
+      t.amount_paid as jumlah_bayar,
+      t.change_amount as kembalian,
+      t.gross_profit as laba_kotor_struk,
+      t.note as catatan_struk,
       ti.product_name as nama_produk,
       ti.product_type as tipe_produk,
+      ti.qty as jumlah,
       ti.sell_price as harga_jual,
       ti.hpp_per_unit as hpp_satuan,
-      ti.qty as jumlah,
       ti.subtotal as subtotal_item,
-      ti.total_hpp as total_hpp_item
+      ti.total_hpp as total_hpp_item,
+      (ti.subtotal - ti.total_hpp) as laba_item
     FROM transactions t
     JOIN transaction_items ti ON ti.transaction_id = t.id
     WHERE t.created_at >= ? AND t.created_at <= ?
     ORDER BY t.created_at DESC, ti.id ASC
   ''',
+      [_fmt(dari), _fmt(sampai)],
+    );
+  }
+
+  /// Mengambil data jam sibuk berdasarkan rentang waktu.
+  Future<List<Map<String, dynamic>>> getPeakHours({
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    final db = await DatabaseCore
+        .instance
+        .database; // sesuaikan pemanggilan db dengan strukturmu
+
+    // SQLite strftime('%H', ...) mengambil 2 digit jam (00-23)
+    final result = await db.rawQuery(
+      '''
+      SELECT 
+        strftime('%H', created_at) as jam,
+        COUNT(id) as total_transaksi,
+        SUM(total_amount) as total_omzet
+      FROM transactions
+      WHERE created_at >= ? 
+        AND created_at <= ?
+        AND status = 'completed'
+      GROUP BY jam
+      ORDER BY jam ASC
+    ''',
+      [_fmt(dari), _fmt(sampai)],
+    ); // Format string tanggal sesuaikan dengan format insert di sistemmu
+
+    return result;
+  }
+
+  /// Mengambil daftar produk yang stoknya sudah di bawah atau sama dengan batas minimum
+  Future<List<Map<String, dynamic>>> getLowStockProducts() async {
+    final db = await DatabaseCore.instance.database;
+
+    // 1. Ambil nilai threshold dari setting (default ke 5 jika tidak ditemukan)
+    final settingRes = await db.query(
+      'app_settings',
+      columns: ['value'],
+      where: "key = 'low_stock_threshold'",
+    );
+
+    int threshold = 5;
+    if (settingRes.isNotEmpty && settingRes.first['value'] != null) {
+      threshold = int.tryParse(settingRes.first['value'].toString()) ?? 5;
+    }
+
+    // 2. Jalankan query dengan threshold dinamis
+    return db.rawQuery(
+      '''
+      SELECT 
+        p.id, 
+        p.name as product_name, 
+        p.unit,
+        COALESCE(sub.stock_qty, 0) as stock_qty,
+        ? as min_stock
+      FROM products p
+      LEFT JOIN (
+        SELECT product_id, SUM(qty_remaining) as stock_qty
+        FROM stock_batches
+        GROUP BY product_id
+      ) sub ON sub.product_id = p.id
+      WHERE p.type = 'physical' 
+        AND p.is_active = 1 
+        AND COALESCE(sub.stock_qty, 0) <= ?
+      ORDER BY stock_qty ASC
+      LIMIT 10
+    ''',
+      [threshold, threshold],
+    );
+  }
+
+  // =======================================================================
+  // 🟢 EXPORT AUDIT & LOSS LOGS (TAMBAHAN UTAMA)
+  // =======================================================================
+
+  /// Mengambil riwayat kerugian (loss_logs) dalam rentang tanggal tertentu
+  /// Digunakan untuk tabel Kerugian di PDF & Sheet khusus Excel.
+  Future<List<Map<String, dynamic>>> getLossLogsForExport({
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    final db = await DatabaseCore.instance.database;
+
+    return db.rawQuery(
+      '''
+      SELECT 
+        l.id,
+        l.incident_date,
+        l.loss_type,
+        l.qty_lost,
+        l.modal_per_unit,
+        l.total_loss,
+        l.source,
+        l.note,
+        p.name as product_name,
+        p.unit
+      FROM loss_logs l
+      JOIN products p ON p.id = l.product_id
+      WHERE l.incident_date >= ? AND l.incident_date <= ?
+      ORDER BY l.incident_date DESC, l.id DESC
+    ''',
+      [_fmt(dari), _fmt(sampai)],
+    );
+  }
+
+  /// Mengambil riwayat sesi audit (stock opname) dalam rentang tanggal tertentu
+  Future<List<Map<String, dynamic>>> getAuditSessionsForExport({
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    final db = await DatabaseCore.instance.database;
+
+    return db.query(
+      'audit_sessions',
+      where: 'started_at >= ? AND started_at <= ? AND status = "completed"',
+      whereArgs: [_fmt(dari), _fmt(sampai)],
+      orderBy: 'started_at DESC',
+    );
+  }
+
+  // =======================================================================
+  // LAPORAN TAHUNAN (HYBRID ARSIP & LIVE)
+  // =======================================================================
+
+  /// Mengambil total ringkasan untuk periode 1 tahun penuh
+  Future<Map<String, dynamic>> getYearlyRingkasan(int year) async {
+    final db = await DatabaseCore.instance.database;
+    final yearStr = year.toString();
+
+    final txData = await db.rawQuery(
+      '''
+      SELECT 
+        COUNT(*) as total_transactions,
+        COALESCE(SUM(total_amount),0) as total_revenue,
+        COALESCE(SUM(total_hpp),0) as total_hpp,
+        COALESCE(SUM(gross_profit),0) as gross_profit
+      FROM transactions
+      WHERE status='completed' AND strftime('%Y', created_at) = ?
+    ''',
+      [yearStr],
+    );
+
+    final lossData = await db.rawQuery(
+      '''
+      SELECT COALESCE(SUM(total_loss),0) as total_loss
+      FROM loss_logs
+      WHERE strftime('%Y', created_at) = ?
+    ''',
+      [yearStr],
+    );
+
+    final totalRevenue =
+        (txData.first['total_revenue'] as num?)?.toDouble() ?? 0;
+    final totalHpp = (txData.first['total_hpp'] as num?)?.toDouble() ?? 0;
+    final grossProfit = (txData.first['gross_profit'] as num?)?.toDouble() ?? 0;
+    final totalLoss = (lossData.first['total_loss'] as num?)?.toDouble() ?? 0;
+
+    return {
+      'total_transactions': txData.first['total_transactions'],
+      'total_revenue': totalRevenue,
+      'total_hpp': totalHpp,
+      'gross_profit': grossProfit,
+      'total_loss': totalLoss,
+      'net_profit': grossProfit - totalLoss,
+    };
+  }
+
+  /// Menghasilkan data grafik 12 bulan (Jan - Des).
+  /// Menggunakan logika HYBRID: Ambil dari arsip closing jika ada, jika tidak ada hitung dari transaksi live.
+  Future<List<Map<String, dynamic>>> getYearlyMonthlySummaries(int year) async {
+    final db = await DatabaseCore.instance.database;
+    final List<String> monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Ags',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final List<Map<String, dynamic>> result = [];
+
+    // 1. Ambil data arsip dari daily_closings untuk tahun tersebut
+    final closings = await db.query(
+      'daily_closings',
+      where: 'period_year = ?',
+      whereArgs: [year],
+    );
+
+    // Mapping arsip berdasarkan bulan agar mudah dicari
+    final closedMonths = {
+      for (var item in closings) item['period_month'] as int: item,
+    };
+
+    // 2. Loop dari Januari (1) sampai Desember (12)
+    for (int i = 1; i <= 12; i++) {
+      double omzet = 0;
+
+      if (closedMonths.containsKey(i)) {
+        // Jika bulan tersebut SUDAH tutup buku, ambil omzet dari tabel arsip
+        omzet = (closedMonths[i]!['total_revenue'] as num?)?.toDouble() ?? 0;
+      } else {
+        // Jika BELUM tutup buku (masih berjalan / belum terjadi), hitung dari transaksi live
+        final dari = DateTime(year, i, 1);
+        final sampai = DateTime(
+          year,
+          i + 1,
+          0,
+          23,
+          59,
+          59,
+        ); // Tanggal 0 = hari terakhir bulan sebelumnya
+        final tx = await db.rawQuery(
+          '''
+          SELECT COALESCE(SUM(total_amount), 0) as total 
+          FROM transactions 
+          WHERE status = 'completed' AND created_at >= ? AND created_at <= ?
+        ''',
+          [_fmt(dari), _fmt(sampai)],
+        );
+
+        omzet = (tx.first['total'] as num?)?.toDouble() ?? 0;
+      }
+
+      result.add({
+        'date': monthNames[i - 1],
+        // Format string agar cocok dibaca oleh BarChartWidget di YearlyLaporanView
+        'total': 'Rp ${omzet.toInt()}',
+      });
+    }
+
+    return result;
+  }
+
+  // =======================================================================
+  // 🟢 EXPORT CORRECTION LOGS (BARANG BERTAMBAH / BERKURANG)
+  // =======================================================================
+
+  /// Mengambil semua riwayat koreksi stok (baik penambahan maupun pengurangan)
+  Future<List<Map<String, dynamic>>> getCorrectionLogsForExport({
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    final db = await DatabaseCore.instance.database;
+
+    return db.rawQuery(
+      '''
+      SELECT 
+        c.id,
+        c.created_at,
+        c.qty_before,
+        c.qty_after,
+        c.qty_diff,
+        c.reason,
+        p.name as product_name,
+        p.unit
+      FROM correction_logs c
+      JOIN products p ON p.id = c.product_id
+      WHERE c.created_at >= ? AND c.created_at <= ?
+      ORDER BY c.created_at DESC, c.id DESC
+    ''',
+      [_fmt(dari), _fmt(sampai)],
+    );
+  }
+
+  // ──────────────────────────────────────────────
+  // VOID TRANSAKSI (BATALKAN TRANSAKSI & RESTOCK)
+  // ──────────────────────────────────────────────
+  // Future<bool> voidTransaksi({
+  //   required int transactionId,
+  //   required String reason,
+  // }) async {
+  //   final db = await DatabaseCore.instance.database;
+
+  //   return await db.transaction((txn) async {
+  //     // 1. Ambil data transaksi
+  //     final txRes = await txn.query(
+  //       'transactions',
+  //       where: 'id = ?',
+  //       whereArgs: [transactionId],
+  //       limit: 1,
+  //     );
+
+  //     if (txRes.isEmpty) return false;
+  //     final tx = txRes.first;
+
+  //     // Jika transaksi sudah divoid sebelumnya, abaikan
+  //     if (tx['status'] == 'voided') return false;
+
+  //     // 2. Ubah status transaksi menjadi 'voided'
+  //     await txn.update(
+  //       'transactions',
+  //       {'status': 'voided', 'updated_at': DateTime.now().toIso8601String()},
+  //       where: 'id = ?',
+  //       whereArgs: [transactionId],
+  //     );
+
+  //     // 3. Ambil seluruh item dalam transaksi ini
+  //     final items = await txn.query(
+  //       'transaction_items',
+  //       where: 'transaction_id = ?',
+  //       whereArgs: [transactionId],
+  //     );
+
+  //     // 4. Kembalikan stok untuk item bernilai fisik
+  //     for (final item in items) {
+  //       final int productId = item['product_id'] as int;
+  //       final double qtyToRestore = (item['qty'] as num).toDouble();
+  //       final String productType =
+  //           (item['product_type'] as String? ?? 'physical');
+
+  //       // Hanya kembalikan stok untuk produk fisik
+  //       if (productType == 'physical') {
+  //         // Cari batch terbaru milik produk tersebut untuk mengembalikan stok
+  //         final batchRes = await txn.query(
+  //           'stock_batches',
+  //           where: 'product_id = ?',
+  //           whereArgs: [productId],
+  //           orderBy: 'received_at DESC',
+  //           limit: 1,
+  //         );
+
+  //         if (batchRes.isNotEmpty) {
+  //           final int batchId = batchRes.first['id'] as int;
+  //           final double currentQty = (batchRes.first['qty_remaining'] as num)
+  //               .toDouble();
+
+  //           // A. Restock ke batch
+  //           await txn.update(
+  //             'stock_batches',
+  //             {
+  //               'qty_remaining': currentQty + qtyToRestore,
+  //               'updated_at': DateTime.now().toIso8601String(),
+  //             },
+  //             where: 'id = ?',
+  //             whereArgs: [batchId],
+  //           );
+
+  //           // B. Catat Log Koreksi Stok
+  //           await txn.insert('correction_logs', {
+  //             'batch_id': batchId,
+  //             'product_id': productId,
+  //             'qty_before': currentQty,
+  //             'qty_after': currentQty + qtyToRestore,
+  //             'qty_diff': qtyToRestore,
+  //             'reason': 'Void Transaksi #${tx['invoice_number']}: $reason',
+  //             'created_at': DateTime.now().toIso8601String(),
+  //           });
+  //         }
+  //       }
+  //     }
+
+  //     // 5. Catat Log Koreksi Transaksi (jika ada tabel khusus transaction_correction_logs)
+  //     try {
+  //       await txn.insert('transaction_correction_logs', {
+  //         'transaction_id': transactionId,
+  //         'session_id': tx['session_id'] ?? 0, // 💡 Wajib diisi sesuai skema DB
+  //         'field_name': 'void_reason',
+  //         'value_before': 'completed',
+  //         'value_after': 'voided',
+  //         'reason': reason, // 💡 Alasan pembatalan
+  //         'created_at': DateTime.now().toIso8601String(),
+  //       });
+  //     } catch (e) {
+  //       // Fallback log jika ada error
+  //       print("Error insert transaction_correction_logs: $e");
+  //     }
+
+  //     return true;
+  //   });
+  // }
+
+  Future<bool> voidTransaksi({
+    required int transactionId,
+    required String reason,
+  }) async {
+    final db = await DatabaseCore.instance.database;
+
+    return await db.transaction((txn) async {
+      // 1. Ambil data transaksi
+      final txRes = await txn.query(
+        'transactions',
+        where: 'id = ?',
+        whereArgs: [transactionId],
+        limit: 1,
+      );
+
+      if (txRes.isEmpty) return false;
+      final tx = txRes.first;
+
+      // 💡 CEK 1: Jika transaksi sudah divoid sebelumnya, abaikan
+      if (tx['status'] == 'voided') return false;
+
+      // 💡 CEK 2: Jika transaksi sudah dikunci (sesi ditutup), TOLAK pembatalan
+      if (tx['is_locked'] == 1) {
+        print("Transaksi ini sudah dikunci dan tidak bisa di-void.");
+        return false;
+      }
+
+      // 2. Ubah status transaksi menjadi 'voided'
+      await txn.update(
+        'transactions',
+        {'status': 'voided', 'updated_at': DateTime.now().toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [transactionId],
+      );
+
+      // 3. Ambil seluruh item dalam transaksi ini
+      final items = await txn.query(
+        'transaction_items',
+        where: 'transaction_id = ?',
+        whereArgs: [transactionId],
+      );
+
+      // 4. Kembalikan stok untuk item bernilai fisik
+      for (final item in items) {
+        final int productId = item['product_id'] as int;
+        final double qtyToRestore = (item['qty'] as num).toDouble();
+        final String productType =
+            (item['product_type'] as String? ?? 'physical');
+
+        // Hanya kembalikan stok untuk produk fisik
+        if (productType == 'physical') {
+          // Cari batch terbaru milik produk tersebut untuk mengembalikan stok
+          final batchRes = await txn.query(
+            'stock_batches',
+            where: 'product_id = ?',
+            whereArgs: [productId],
+            orderBy: 'received_at DESC',
+            limit: 1,
+          );
+
+          if (batchRes.isNotEmpty) {
+            final int batchId = batchRes.first['id'] as int;
+            final double currentQty = (batchRes.first['qty_remaining'] as num)
+                .toDouble();
+
+            // A. Restock ke batch
+            await txn.update(
+              'stock_batches',
+              {
+                'qty_remaining': currentQty + qtyToRestore,
+                'updated_at': DateTime.now().toIso8601String(),
+              },
+              where: 'id = ?',
+              whereArgs: [batchId],
+            );
+
+            // B. Catat Log Koreksi Stok
+            await txn.insert('correction_logs', {
+              'batch_id': batchId,
+              'product_id': productId,
+              'qty_before': currentQty,
+              'qty_after': currentQty + qtyToRestore,
+              'qty_diff': qtyToRestore,
+              'reason': 'Void Transaksi #${tx['invoice_number']}: $reason',
+              'created_at': DateTime.now().toIso8601String(),
+            });
+          }
+        }
+      }
+
+      // 5. Catat Log Koreksi Transaksi
+      try {
+        await txn.insert('transaction_correction_logs', {
+          'transaction_id': transactionId,
+          'session_id': tx['session_id'] ?? 0,
+          'field_name': 'void_reason',
+          'value_before': 'completed',
+          'value_after': 'voided',
+          'reason': reason,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      } catch (e) {
+        // Fallback log jika ada error
+        print("Error insert transaction_correction_logs: $e");
+      }
+
+      return true;
+    });
+  }
+
+  // =======================================================================
+  // 🟢 EXPORT LOG VOID (PEMBATALAN TRANSAKSI)
+  // =======================================================================
+
+  /// Mengambil riwayat pembatalan transaksi (void) dalam rentang tanggal tertentu
+  Future<List<Map<String, dynamic>>> getVoidLogsForExport({
+    required DateTime dari,
+    required DateTime sampai,
+  }) async {
+    final db = await DatabaseCore.instance.database;
+
+    return db.rawQuery(
+      '''
+      SELECT 
+        t.id as transaction_id,
+        t.invoice_number,
+        t.total_amount,
+        t.created_at as transaction_time,
+        COALESCE(tcl.created_at, t.updated_at) as created_at,
+        COALESCE(tcl.reason, cl.reason, 'Tanpa Alasan') as reason
+      FROM transactions t
+      LEFT JOIN transaction_correction_logs tcl ON tcl.transaction_id = t.id
+      LEFT JOIN correction_logs cl ON cl.reason LIKE 'Void Transaksi #' || t.invoice_number || '%'
+      WHERE t.status = 'voided'
+        AND t.created_at >= ? AND t.created_at <= ?
+      GROUP BY t.id
+      ORDER BY t.created_at DESC
+    ''',
       [_fmt(dari), _fmt(sampai)],
     );
   }

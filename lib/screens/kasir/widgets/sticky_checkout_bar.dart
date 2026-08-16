@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class StickyCheckoutBar extends StatelessWidget {
   final int totalItem;
-  final double totalBelanja;
+  final String totalBelanja;
   final VoidCallback onBayarTap;
   final VoidCallback onDeleteTap;
   final VoidCallback?
@@ -61,7 +61,7 @@ class StickyCheckoutBar extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  "Rp $totalBelanja",
+                  totalBelanja,
                   style: TextStyle(
                     color: colorScheme.primary,
                     fontSize: 18,
